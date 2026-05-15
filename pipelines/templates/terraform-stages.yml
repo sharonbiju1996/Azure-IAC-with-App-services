@@ -40,7 +40,7 @@ stages:
       - job: ValidatePlan
         displayName: 'fmt / init / validate / plan'
         pool:
-          name: devops
+          name: Azure Pipelines 1
         steps:
           - checkout: self
 
