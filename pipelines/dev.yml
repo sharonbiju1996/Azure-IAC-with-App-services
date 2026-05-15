@@ -4,9 +4,9 @@
 # Required ADO objects (one-time setup):
 #   - Service connection: sc-terraform-dev (ARM, workload identity / OIDC)
 #       SP needs: Contributor on rg-dev-{network,security,app,data,monitor}
-#                 + Storage Blob Data Contributor on sttechfronzstate001/tfstate
-#   - Environment:        techfronz-dev (no approval check — auto-applies)
-#   - Variable group:     techfronz-dev with secret postgresql_admin_password
+#                 + Storage Blob Data Contributor on sttecforzstate001/tfstate
+#   - Environment:        carefronz-dev (no approval check — auto-applies)
+#   - Variable group:     carefronz-dev with secret postgresql_admin_password
 # =============================================================================
 
 trigger:
@@ -42,4 +42,4 @@ extends:
     serviceConnection: EMR_ServiceConnection
     tfvarsFile: dev.tfvars
     backendConfigFile: backend-dev.hcl
-    variableGroup: techfronz-dev
+    variableGroup: carefronz-dev

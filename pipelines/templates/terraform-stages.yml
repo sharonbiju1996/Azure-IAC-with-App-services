@@ -3,7 +3,7 @@
 #
 # Plan runs on PRs (no apply). Apply runs only on non-PR builds (i.e. push to
 # the default branch) and is gated by the ADO Environment named
-# `techfronz-<environment>` — attach manual-approval checks to that environment
+# `carefronz-<environment>` — attach manual-approval checks to that environment
 # in ADO for qa/prod; leave it bare for dev to auto-approve.
 #
 # Auth: Azure CLI service connection using workload identity federation (OIDC).
@@ -44,10 +44,6 @@ stages:
         steps:
           - checkout: self
 
-          - task: TerraformInstaller@1
-            displayName: 'Install Terraform ${{ parameters.terraformVersion }}'
-            inputs:
-              terraformVersion: ${{ parameters.terraformVersion }}
 
           - task: AzureCLI@2
             displayName: 'terraform fmt / init / validate / plan'
@@ -111,7 +107,7 @@ stages:
     jobs:
       - deployment: Apply
         displayName: 'terraform apply'
-        environment: techfronz-${{ parameters.environment }}
+        environment: carefronz-${{ parameters.environment }}
         pool:
           name: devops
         strategy:
@@ -123,10 +119,6 @@ stages:
                 - download: current
                   artifact: tfplan-${{ parameters.environment }}-$(Build.BuildId)
 
-                - task: TerraformInstaller@1
-                  displayName: 'Install Terraform ${{ parameters.terraformVersion }}'
-                  inputs:
-                    terraformVersion: ${{ parameters.terraformVersion }}
 
                 - task: AzureCLI@2
                   displayName: 'terraform init + apply'
