@@ -51,7 +51,7 @@ stages:
               scriptType: bash
               scriptLocation: inlineScript
               addSpnToEnvironment: true
-              workingDirectory: $(Build.SourcesDirectory)/terraform-platform
+              workingDirectory: $(Build.SourcesDirectory)
               inlineScript: |
                 set -euo pipefail
 
@@ -132,7 +132,7 @@ stages:
                     scriptType: bash
                     scriptLocation: inlineScript
                     addSpnToEnvironment: true
-                    workingDirectory: $(Build.SourcesDirectory)/terraform-platform
+                    workingDirectory: $(Build.SourcesDirectory)
                     inlineScript: |
                       set -euo pipefail
 
