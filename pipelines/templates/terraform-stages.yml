@@ -109,7 +109,7 @@ stages:
         displayName: 'terraform apply'
         environment: carefronz-${{ parameters.environment }}
         pool:
-          name: devops
+          name: Azure Pipelines 1
         strategy:
           runOnce:
             deploy:
