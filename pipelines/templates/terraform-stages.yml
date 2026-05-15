@@ -40,7 +40,7 @@ stages:
       - job: ValidatePlan
         displayName: 'fmt / init / validate / plan'
         pool:
-          name: Azure Pipelines 1
+          name: Azure Pipelines
         steps:
           - checkout: self
 
@@ -109,7 +109,7 @@ stages:
         displayName: 'terraform apply'
         environment: carefronz-${{ parameters.environment }}
         pool:
-          name: Azure Pipelines 1
+          name: Azure Pipelines
         strategy:
           runOnce:
             deploy:
