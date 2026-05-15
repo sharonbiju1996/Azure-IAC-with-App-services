@@ -39,7 +39,7 @@ extends:
   template: templates/terraform-stages.yml
   parameters:
     environment: dev
-    serviceConnection: myh-emr-azure-connection
+    serviceConnection: EMR_ServiceConnection
     tfvarsFile: dev.tfvars
     backendConfigFile: backend-dev.hcl
     variableGroup: techfronz-dev
