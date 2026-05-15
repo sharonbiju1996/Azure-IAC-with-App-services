@@ -1,0 +1,46 @@
+# =============================================================================
+# QA pipeline — plan on PR, apply on merge to main, manual approval required.
+#
+# Required ADO objects (one-time setup):
+#   - Service connection: sc-terraform-qa (ARM, workload identity / OIDC)
+#       SP needs: Contributor on rg-qa-{network,security,app,data,monitor}
+#                 + Storage Blob Data Contributor on sttechfronzstate001/tfstate
+#   - Environment:        techfronz-qa with manual approval check configured
+#                         (Approvals & checks → Approvals → add approver group)
+#   - Variable group:     techfronz-qa with secret postgresql_admin_password
+# =============================================================================
+
+trigger:
+  branches:
+    include:
+      - main
+  paths:
+    include:
+      - '*.tf'
+      - 'modules/**'
+      - 'qa.tfvars'
+      - 'backend-qa.hcl'
+      - 'pipelines/qa.yml'
+      - 'pipelines/templates/**'
+
+pr:
+  branches:
+    include:
+      - main
+  paths:
+    include:
+      - '*.tf'
+      - 'modules/**'
+      - 'qa.tfvars'
+      - 'backend-qa.hcl'
+      - 'pipelines/qa.yml'
+      - 'pipelines/templates/**'
+
+extends:
+  template: templates/terraform-stages.yml
+  parameters:
+    environment: qa
+    serviceConnection: sc-terraform-qa
+    tfvarsFile: qa.tfvars
+    backendConfigFile: backend-qa.hcl
+    variableGroup: techfronz-qa

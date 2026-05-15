@@ -1,0 +1,154 @@
+# =============================================================================
+# Reusable Terraform stages — fmt/validate, plan, apply.
+#
+# Plan runs on PRs (no apply). Apply runs only on non-PR builds (i.e. push to
+# the default branch) and is gated by the ADO Environment named
+# `techfronz-<environment>` — attach manual-approval checks to that environment
+# in ADO for qa/prod; leave it bare for dev to auto-approve.
+#
+# Auth: Azure CLI service connection using workload identity federation (OIDC).
+# The ARM_* env vars below tell the AzureRM provider to use the federated token
+# that AzureCLI@2 surfaces via `addSpnToEnvironment`. Backend uses ARM_USE_AZUREAD
+# so state-file access goes through AAD (the same SP) instead of account keys.
+# =============================================================================
+
+parameters:
+  - name: environment
+    type: string
+    values:
+      - dev
+      - qa
+      - prod
+  - name: serviceConnection
+    type: string
+  - name: tfvarsFile
+    type: string
+  - name: backendConfigFile
+    type: string
+  - name: variableGroup
+    type: string
+  - name: terraformVersion
+    type: string
+    default: '1.9.5'
+
+stages:
+  - stage: Validate_Plan
+    displayName: 'Validate & Plan (${{ parameters.environment }})'
+    variables:
+      - group: ${{ parameters.variableGroup }}
+    jobs:
+      - job: ValidatePlan
+        displayName: 'fmt / init / validate / plan'
+        pool:
+          name: devops
+        steps:
+          - checkout: self
+
+          - task: TerraformInstaller@1
+            displayName: 'Install Terraform ${{ parameters.terraformVersion }}'
+            inputs:
+              terraformVersion: ${{ parameters.terraformVersion }}
+
+          - task: AzureCLI@2
+            displayName: 'terraform fmt / init / validate / plan'
+            inputs:
+              azureSubscription: ${{ parameters.serviceConnection }}
+              scriptType: bash
+              scriptLocation: inlineScript
+              addSpnToEnvironment: true
+              workingDirectory: $(Build.SourcesDirectory)/terraform-platform
+              inlineScript: |
+                set -euo pipefail
+
+                export ARM_USE_OIDC=true
+                export ARM_USE_AZUREAD=true
+                export ARM_CLIENT_ID="$servicePrincipalId"
+                export ARM_TENANT_ID="$tenantId"
+                export ARM_SUBSCRIPTION_ID="$(az account show --query id -o tsv)"
+                export ARM_OIDC_TOKEN="$idToken"
+
+                if ! terraform fmt -check -recursive; then
+                  echo "##vso[task.logissue type=warning]Some terraform files need formatting - run terraform fmt -recursive locally"
+                fi
+                terraform init -input=false -backend-config=${{ parameters.backendConfigFile }}
+                terraform validate
+                terraform plan \
+                  -input=false \
+                  -var-file=${{ parameters.tfvarsFile }} \
+                  -out=tfplan \
+                  -detailed-exitcode || EXITCODE=$?
+
+                # 0 = no changes, 2 = changes present, anything else = real error
+                if [[ "${EXITCODE:-0}" == "1" ]]; then
+                  echo "##vso[task.logissue type=error]terraform plan failed"
+                  exit 1
+                fi
+
+                terraform show -no-color tfplan > tfplan.txt
+            env:
+              TF_VAR_postgresql_admin_password: $(postgresql_admin_password)
+
+          - task: PublishPipelineArtifact@1
+            displayName: 'Publish tfplan binary'
+            inputs:
+              targetPath: $(Build.SourcesDirectory)/terraform-platform/tfplan
+              artifact: tfplan-${{ parameters.environment }}-$(Build.BuildId)
+
+          - task: PublishPipelineArtifact@1
+            displayName: 'Publish tfplan summary'
+            inputs:
+              targetPath: $(Build.SourcesDirectory)/terraform-platform/tfplan.txt
+              artifact: tfplan-summary-${{ parameters.environment }}-$(Build.BuildId)
+
+  - stage: Apply
+    displayName: 'Apply (${{ parameters.environment }})'
+    dependsOn: Validate_Plan
+    # Skip apply on PRs — plan-only there. On push to the default branch, run
+    # apply (gated by environment approval for qa/prod).
+    condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'))
+    variables:
+      - group: ${{ parameters.variableGroup }}
+    jobs:
+      - deployment: Apply
+        displayName: 'terraform apply'
+        environment: techfronz-${{ parameters.environment }}
+        pool:
+          name: devops
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+
+                - download: current
+                  artifact: tfplan-${{ parameters.environment }}-$(Build.BuildId)
+
+                - task: TerraformInstaller@1
+                  displayName: 'Install Terraform ${{ parameters.terraformVersion }}'
+                  inputs:
+                    terraformVersion: ${{ parameters.terraformVersion }}
+
+                - task: AzureCLI@2
+                  displayName: 'terraform init + apply'
+                  inputs:
+                    azureSubscription: ${{ parameters.serviceConnection }}
+                    scriptType: bash
+                    scriptLocation: inlineScript
+                    addSpnToEnvironment: true
+                    workingDirectory: $(Build.SourcesDirectory)/terraform-platform
+                    inlineScript: |
+                      set -euo pipefail
+
+                      export ARM_USE_OIDC=true
+                      export ARM_USE_AZUREAD=true
+                      export ARM_CLIENT_ID="$servicePrincipalId"
+                      export ARM_TENANT_ID="$tenantId"
+                      export ARM_SUBSCRIPTION_ID="$(az account show --query id -o tsv)"
+                      export ARM_OIDC_TOKEN="$idToken"
+
+                      terraform init -input=false -backend-config=${{ parameters.backendConfigFile }}
+
+                      cp "$(Pipeline.Workspace)/tfplan-${{ parameters.environment }}-$(Build.BuildId)/tfplan" .
+                      terraform apply -input=false tfplan
+                  env:
+                    TF_VAR_postgresql_admin_password: $(postgresql_admin_password)

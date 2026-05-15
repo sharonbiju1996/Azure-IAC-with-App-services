@@ -1,0 +1,73 @@
+{
+  "version": 4,
+  "terraform_version": "1.14.8",
+  "serial": 2,
+  "lineage": "78118f2b-bf32-2df9-0773-577514779bdf",
+  "outputs": {},
+  "resources": [
+    {
+      "module": "module.shared_resource_groups",
+      "mode": "managed",
+      "type": "azurerm_resource_group",
+      "name": "this",
+      "provider": "provider[\"registry.terraform.io/hashicorp/azurerm\"]",
+      "instances": [
+        {
+          "index_key": "frontdoor",
+          "schema_version": 0,
+          "attributes": {
+            "id": "/subscriptions/a1b9ce25-1fc9-4dba-b92d-97b7c992fc1d/resourceGroups/rg-shared-frontdoor",
+            "location": "centralindia",
+            "managed_by": "",
+            "name": "rg-shared-frontdoor",
+            "tags": {
+              "cost_center": "engineering",
+              "environment": "shared",
+              "managed_by": "terraform",
+              "owner": "platform-team",
+              "project": "azure-platform",
+              "service_tier": "frontdoor",
+              "tier": "platform"
+            },
+            "timeouts": null
+          },
+          "sensitive_attributes": [],
+          "identity_schema_version": 0,
+          "identity": {
+            "name": "rg-shared-frontdoor",
+            "subscription_id": "a1b9ce25-1fc9-4dba-b92d-97b7c992fc1d"
+          },
+          "private": "eyJlMmJmYjczMC1lY2FhLTExZTYtOGY4OC0zNDM2M2JjN2M0YzAiOnsiY3JlYXRlIjo1NDAwMDAwMDAwMDAwLCJkZWxldGUiOjU0MDAwMDAwMDAwMDAsInJlYWQiOjMwMDAwMDAwMDAwMCwidXBkYXRlIjo1NDAwMDAwMDAwMDAwfX0="
+        },
+        {
+          "index_key": "sentinel",
+          "schema_version": 0,
+          "attributes": {
+            "id": "/subscriptions/a1b9ce25-1fc9-4dba-b92d-97b7c992fc1d/resourceGroups/rg-shared-sentinel",
+            "location": "centralindia",
+            "managed_by": "",
+            "name": "rg-shared-sentinel",
+            "tags": {
+              "cost_center": "engineering",
+              "environment": "shared",
+              "managed_by": "terraform",
+              "owner": "platform-team",
+              "project": "azure-platform",
+              "service_tier": "sentinel",
+              "tier": "platform"
+            },
+            "timeouts": null
+          },
+          "sensitive_attributes": [],
+          "identity_schema_version": 0,
+          "identity": {
+            "name": "rg-shared-sentinel",
+            "subscription_id": "a1b9ce25-1fc9-4dba-b92d-97b7c992fc1d"
+          },
+          "private": "eyJlMmJmYjczMC1lY2FhLTExZTYtOGY4OC0zNDM2M2JjN2M0YzAiOnsiY3JlYXRlIjo1NDAwMDAwMDAwMDAwLCJkZWxldGUiOjU0MDAwMDAwMDAwMDAsInJlYWQiOjMwMDAwMDAwMDAwMCwidXBkYXRlIjo1NDAwMDAwMDAwMDAwfX0="
+        }
+      ]
+    }
+  ],
+  "check_results": null
+}

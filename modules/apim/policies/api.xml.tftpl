@@ -1,0 +1,41 @@
+<policies>
+  <inbound>
+    <base />
+    <cors allow-credentials="false">
+      <allowed-origins>
+%{ for origin in cors_allowed_origins ~}
+        <origin>${origin}</origin>
+%{ endfor ~}
+      </allowed-origins>
+      <allowed-methods>
+%{ for method in cors_allowed_methods ~}
+        <method>${method}</method>
+%{ endfor ~}
+      </allowed-methods>
+      <allowed-headers>
+%{ for header in cors_allowed_headers ~}
+        <header>${header}</header>
+%{ endfor ~}
+      </allowed-headers>
+    </cors>
+%{ if jwt_required ~}
+    <validate-jwt header-name="Authorization" failed-validation-httpcode="401" failed-validation-error-message="Unauthorized">
+      <openid-config url="https://login.microsoftonline.com/${jwt_tenant_id}/v2.0/.well-known/openid-configuration" />
+      <required-claims>
+        <claim name="aud">
+          <value>${jwt_client_id}</value>
+        </claim>
+      </required-claims>
+    </validate-jwt>
+%{ endif ~}
+  </inbound>
+  <backend>
+    <base />
+  </backend>
+  <outbound>
+    <base />
+  </outbound>
+  <on-error>
+    <base />
+  </on-error>
+</policies>

@@ -1,0 +1,185 @@
+name: 'myH-Master-$(Date:yyyyMMdd)-$(Rev:r)'
+
+# Manual fan-out pipeline. Pick an environment, tick the services to ship,
+# and this triggers the matching myH-<Service>-<Env> pipelines in parallel
+# (fire-and-forget — waitForQueuedBuildsToFinish is false).
+#
+# Prereqs:
+#   1. The TriggerBuild@3 task (Marketplace: Trigger Build Task by Benjamin
+#      Houwens) must be installed on the Azure DevOps org.
+#   2. The agent's job-scoped System.AccessToken needs Queue Build permission
+#      on each downstream pipeline.
+#   3. Each downstream pipeline must already exist with the exact name listed
+#      below (myH-Login-Dev, myH-Login-QA, myH-Login-Prod, myH-AbdmM1-Dev, …).
+
+trigger: none
+pr: none
+
+parameters:
+  - name: environment
+    displayName: 'Target environment'
+    type: string
+    default: 'dev'
+    values: [ dev, qa, prod ]
+
+  - name: deployLogin
+    displayName: 'Deploy login'
+    type: boolean
+    default: true
+  - name: deployAbdmM1
+    displayName: 'Deploy abdm-m1'
+    type: boolean
+    default: true
+  - name: deployAbdmM2
+    displayName: 'Deploy abdm-m2'
+    type: boolean
+    default: false
+  - name: deployAbdmM3
+    displayName: 'Deploy abdm-m3'
+    type: boolean
+    default: false
+  - name: deployAuditService
+    displayName: 'Deploy audit-service'
+    type: boolean
+    default: false
+  - name: deployBillingManagement
+    displayName: 'Deploy billing-management'
+    type: boolean
+    default: false
+  - name: deployFileManagement
+    displayName: 'Deploy file-management'
+    type: boolean
+    default: false
+  - name: deployHealthRepo
+    displayName: 'Deploy health-repo-service'
+    type: boolean
+    default: false
+
+pool:
+  name: devops
+
+variables:
+  # Map dropdown value (dev/qa/prod) to the suffix used in pipeline names
+  # (myH-<Service>-Dev / -QA / -Prod). Resolved at template-compile time.
+  - name: envSuffix
+    ${{ if eq(parameters.environment, 'dev') }}:
+      value: 'Dev'
+    ${{ if eq(parameters.environment, 'qa') }}:
+      value: 'QA'
+    ${{ if eq(parameters.environment, 'prod') }}:
+      value: 'Prod'
+
+stages:
+  - stage: Trigger
+    displayName: 'Fan out to ${{ parameters.environment }}'
+    jobs:
+      - job: Fanout
+        displayName: 'Trigger selected service pipelines'
+        steps:
+          - bash: |
+              echo "Environment: ${{ parameters.environment }}"
+              echo "  login                  = ${{ parameters.deployLogin }}"
+              echo "  abdm-m1                = ${{ parameters.deployAbdmM1 }}"
+              echo "  abdm-m2                = ${{ parameters.deployAbdmM2 }}"
+              echo "  abdm-m3                = ${{ parameters.deployAbdmM3 }}"
+              echo "  audit-service          = ${{ parameters.deployAuditService }}"
+              echo "  billing-management     = ${{ parameters.deployBillingManagement }}"
+              echo "  file-management        = ${{ parameters.deployFileManagement }}"
+              echo "  health-repo-service    = ${{ parameters.deployHealthRepo }}"
+            displayName: 'Print plan'
+
+          - ${{ if parameters.deployLogin }}:
+            - task: TriggerBuild@3
+              displayName: 'Trigger myH-Login-$(envSuffix)'
+              inputs:
+                buildDefinition: 'myH-Login-$(envSuffix)'
+                queueBuildForUserThatTriggeredBuild: true
+                useSameSourceVersion: false
+                useSameBranch: true
+                waitForQueuedBuildsToFinish: false
+                authenticationMethod: 'OAuth Token'
+                password: '$(System.AccessToken)'
+
+          - ${{ if parameters.deployAbdmM1 }}:
+            - task: TriggerBuild@3
+              displayName: 'Trigger myH-AbdmM1-$(envSuffix)'
+              inputs:
+                buildDefinition: 'myH-AbdmM1-$(envSuffix)'
+                queueBuildForUserThatTriggeredBuild: true
+                useSameSourceVersion: false
+                useSameBranch: true
+                waitForQueuedBuildsToFinish: false
+                authenticationMethod: 'OAuth Token'
+                password: '$(System.AccessToken)'
+
+          - ${{ if parameters.deployAbdmM2 }}:
+            - task: TriggerBuild@3
+              displayName: 'Trigger myH-AbdmM2-$(envSuffix)'
+              inputs:
+                buildDefinition: 'myH-AbdmM2-$(envSuffix)'
+                queueBuildForUserThatTriggeredBuild: true
+                useSameSourceVersion: false
+                useSameBranch: true
+                waitForQueuedBuildsToFinish: false
+                authenticationMethod: 'OAuth Token'
+                password: '$(System.AccessToken)'
+
+          - ${{ if parameters.deployAbdmM3 }}:
+            - task: TriggerBuild@3
+              displayName: 'Trigger myH-AbdmM3-$(envSuffix)'
+              inputs:
+                buildDefinition: 'myH-AbdmM3-$(envSuffix)'
+                queueBuildForUserThatTriggeredBuild: true
+                useSameSourceVersion: false
+                useSameBranch: true
+                waitForQueuedBuildsToFinish: false
+                authenticationMethod: 'OAuth Token'
+                password: '$(System.AccessToken)'
+
+          - ${{ if parameters.deployAuditService }}:
+            - task: TriggerBuild@3
+              displayName: 'Trigger myH-AuditService-$(envSuffix)'
+              inputs:
+                buildDefinition: 'myH-AuditService-$(envSuffix)'
+                queueBuildForUserThatTriggeredBuild: true
+                useSameSourceVersion: false
+                useSameBranch: true
+                waitForQueuedBuildsToFinish: false
+                authenticationMethod: 'OAuth Token'
+                password: '$(System.AccessToken)'
+
+          - ${{ if parameters.deployBillingManagement }}:
+            - task: TriggerBuild@3
+              displayName: 'Trigger myH-BillingManagement-$(envSuffix)'
+              inputs:
+                buildDefinition: 'myH-BillingManagement-$(envSuffix)'
+                queueBuildForUserThatTriggeredBuild: true
+                useSameSourceVersion: false
+                useSameBranch: true
+                waitForQueuedBuildsToFinish: false
+                authenticationMethod: 'OAuth Token'
+                password: '$(System.AccessToken)'
+
+          - ${{ if parameters.deployFileManagement }}:
+            - task: TriggerBuild@3
+              displayName: 'Trigger myH-FileManagement-$(envSuffix)'
+              inputs:
+                buildDefinition: 'myH-FileManagement-$(envSuffix)'
+                queueBuildForUserThatTriggeredBuild: true
+                useSameSourceVersion: false
+                useSameBranch: true
+                waitForQueuedBuildsToFinish: false
+                authenticationMethod: 'OAuth Token'
+                password: '$(System.AccessToken)'
+
+          - ${{ if parameters.deployHealthRepo }}:
+            - task: TriggerBuild@3
+              displayName: 'Trigger myH-HealthRepo-$(envSuffix)'
+              inputs:
+                buildDefinition: 'myH-HealthRepo-$(envSuffix)'
+                queueBuildForUserThatTriggeredBuild: true
+                useSameSourceVersion: false
+                useSameBranch: true
+                waitForQueuedBuildsToFinish: false
+                authenticationMethod: 'OAuth Token'
+                password: '$(System.AccessToken)'

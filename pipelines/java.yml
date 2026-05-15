@@ -1,0 +1,409 @@
+# =================================================================
+# terraform-platform/pipelines/templates/java-service.yml
+# Shared template for ALL Java microservices
+# Used by: login, abdm-m1, billing, user-management etc.
+# =================================================================
+
+parameters:
+  - name: serviceName
+    type: string
+  - name: pomFile
+    type: string
+  - name: devAppName
+    type: string
+  - name: qaAppName
+    type: string
+    default: ''
+  - name: prodAppName
+    type: string
+    default: ''
+  - name: javaVersion
+    type: string
+    default: '21'
+  - name: healthCheckPath
+    type: string
+    default: '/actuator/health'
+
+stages:
+
+# ════════════════════════════════════════════
+# STAGE 1 — BUILD
+# Runs on every push and PR
+# ════════════════════════════════════════════
+  - stage: Build
+    displayName: '🔨 Build — ${{ parameters.serviceName }}'
+    jobs:
+      - job: Build
+        displayName: 'Compile + Test'
+        pool:
+          name: devops
+        steps:
+
+          - checkout: self
+
+          # Verify tools on agent
+          - bash: |
+              echo "==============================="
+              echo "Java version:"
+              java -version
+              echo "Maven version:"
+              mvn -version
+              echo "==============================="
+            displayName: '✅ Verify tools'
+
+          # Build JAR (skip tests for speed)
+          - task: Maven@4
+            displayName: '📦 Maven compile'
+            inputs:
+              mavenPomFile: '${{ parameters.pomFile }}'
+              goals: 'clean package -DskipTests'
+              javaHomeOption: 'JDKVersion'
+              jdkVersionOption: '1.${{ parameters.javaVersion }}'
+              mavenOptions: '-Xmx1024m'
+
+          # Run unit tests
+          - task: Maven@4
+            displayName: '🧪 Unit tests'
+            inputs:
+              mavenPomFile: '${{ parameters.pomFile }}'
+              goals: 'test'
+              javaHomeOption: 'JDKVersion'
+              jdkVersionOption: '1.${{ parameters.javaVersion }}'
+              publishJUnitResults: true
+              testResultsFiles: >
+                **/surefire-reports/TEST-*.xml
+            continueOnError: true
+
+          # Show test results
+          - task: PublishTestResults@2
+            displayName: '📊 Publish test results'
+            inputs:
+              testResultsFormat: 'JUnit'
+              testResultsFiles: >
+                **/surefire-reports/TEST-*.xml
+              mergeTestResults: true
+              testRunTitle: >
+                ${{ parameters.serviceName }}-tests
+            continueOnError: true
+
+          # Find JAR file
+          - bash: |
+              echo "=== JAR files found ==="
+              find $(Build.SourcesDirectory) \
+                -name "*.jar" \
+                -not -name "*sources*" \
+                -not -name "*javadoc*" \
+                -not -path "*/repository/*" \
+                | head -10
+              echo "======================="
+            displayName: '🔍 Find JAR'
+
+          # Copy JAR to staging directory
+          - task: CopyFiles@2
+            displayName: '📋 Stage JAR'
+            inputs:
+              SourceFolder: '$(Build.SourcesDirectory)'
+              Contents: |
+                **/target/*.jar
+                !**/target/*sources.jar
+                !**/target/*javadoc.jar
+              TargetFolder: '$(Build.ArtifactStagingDirectory)'
+              flattenFolders: true
+
+          # Publish JAR as pipeline artifact
+          - task: PublishBuildArtifacts@1
+            displayName: '📤 Publish artifact'
+            inputs:
+              PathtoPublish: >
+                $(Build.ArtifactStagingDirectory)
+              ArtifactName: '${{ parameters.serviceName }}-jar'
+              publishLocation: Container
+
+# ════════════════════════════════════════════
+# STAGE 2 — DEV DEPLOY
+# Triggers: develop + main branch
+# Approval: NONE (auto deploy)
+# ════════════════════════════════════════════
+  - stage: DeployDev
+    displayName: '🚀 Dev — ${{ parameters.serviceName }}'
+    dependsOn: Build
+    condition: |
+      and(
+        succeeded(),
+        in(variables['Build.SourceBranch'],
+          'refs/heads/main',
+          'refs/heads/develop'),
+        ne(variables['Build.Reason'], 'PullRequest')
+      )
+    jobs:
+      - deployment: DeployDev
+        displayName: 'Deploy to dev'
+        environment: 'dev'
+        pool:
+          name: devops
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+
+                # Download JAR artifact
+                - task: DownloadBuildArtifacts@1
+                  displayName: '📥 Download JAR'
+                  inputs:
+                    buildType: current
+                    downloadType: single
+                    artifactName: >
+                      ${{ parameters.serviceName }}-jar
+                    downloadPath: '$(Pipeline.Workspace)'
+
+                # Verify JAR downloaded
+                - bash: |
+                    echo "=== Available JARs ==="
+                    find $(Pipeline.Workspace) \
+                      -name "*.jar" | head -5
+                    echo "======================"
+                  displayName: '🔍 Verify JAR'
+
+                # Deploy to dev App Service
+                - task: AzureWebApp@1
+                  displayName: '🚀 Deploy to dev'
+                  inputs:
+                    azureSubscription: >
+                      myh-emr-azure-connection
+                    appType: webAppLinux
+                    appName: '${{ parameters.devAppName }}'
+                    package: >
+                      $(Pipeline.Workspace)/
+                      ${{ parameters.serviceName }}-jar/*.jar
+                    runtimeStack: >
+                      JAVA|${{ parameters.javaVersion }}-java${{ parameters.javaVersion }}
+                    startUpCommand: >
+                      java -jar
+                      /home/site/wwwroot/*.jar
+                    appSettings: |
+                      -SPRING_PROFILES_ACTIVE dev
+                      -JAVA_OPTS "-Xms256m -Xmx512m"
+
+                # Health check
+                - bash: |
+                    echo "⏳ Waiting 60s for startup..."
+                    sleep 60
+                    APP="${{ parameters.devAppName }}"
+                    PATH="${{ parameters.healthCheckPath }}"
+                    URL="https://${APP}.azurewebsites.net${PATH}"
+                    echo "🔍 Checking: $URL"
+                    for i in 1 2 3; do
+                      STATUS=$(curl -s -o /dev/null \
+                        -w "%{http_code}" \
+                        --max-time 30 "$URL" \
+                        || echo "000")
+                      echo "Attempt $i: $STATUS"
+                      [ "$STATUS" = "200" ] && break
+                      sleep 20
+                    done
+                    if [ "$STATUS" = "200" ]; then
+                      echo "✅ ${{ parameters.serviceName }} is healthy!"
+                    else
+                      echo "⚠️ Status $STATUS — check App Service logs"
+                      echo "Log stream URL:"
+                      echo "https://portal.azure.com → $APP → Log stream"
+                    fi
+                  displayName: '🧪 Health check (dev)'
+                  continueOnError: true
+
+# ════════════════════════════════════════════
+# STAGE 3 — QA DEPLOY
+# Triggers: main branch only
+# Approval: 1 person (QA lead)
+# ════════════════════════════════════════════
+  - stage: DeployQA
+    displayName: '🚀 QA — ${{ parameters.serviceName }}'
+    dependsOn: DeployDev
+    condition: |
+      and(
+        succeeded(),
+        eq(variables['Build.SourceBranch'],
+          'refs/heads/main'),
+        ne(variables['Build.Reason'], 'PullRequest')
+      )
+    jobs:
+      - deployment: DeployQA
+        displayName: 'Deploy to QA (1 approval)'
+        environment: 'qa'
+        pool:
+          name: devops
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+
+                - task: DownloadBuildArtifacts@1
+                  displayName: '📥 Download JAR'
+                  inputs:
+                    buildType: current
+                    downloadType: single
+                    artifactName: >
+                      ${{ parameters.serviceName }}-jar
+                    downloadPath: '$(Pipeline.Workspace)'
+
+                - task: AzureWebApp@1
+                  displayName: '🚀 Deploy to QA'
+                  inputs:
+                    azureSubscription: >
+                      myh-emr-azure-connection
+                    appType: webAppLinux
+                    appName: '${{ parameters.qaAppName }}'
+                    package: >
+                      $(Pipeline.Workspace)/
+                      ${{ parameters.serviceName }}-jar/*.jar
+                    runtimeStack: >
+                      JAVA|${{ parameters.javaVersion }}-java${{ parameters.javaVersion }}
+                    startUpCommand: >
+                      java -jar
+                      /home/site/wwwroot/*.jar
+                    appSettings: |
+                      -SPRING_PROFILES_ACTIVE qa
+                      -JAVA_OPTS "-Xms256m -Xmx512m"
+
+                - bash: |
+                    sleep 60
+                    APP="${{ parameters.qaAppName }}"
+                    PATH="${{ parameters.healthCheckPath }}"
+                    URL="https://${APP}.azurewebsites.net${PATH}"
+                    STATUS=$(curl -s -o /dev/null \
+                      -w "%{http_code}" \
+                      --max-time 30 "$URL" \
+                      || echo "000")
+                    [ "$STATUS" = "200" ] \
+                      && echo "✅ QA healthy!" \
+                      || echo "⚠️ Status: $STATUS"
+                  displayName: '🧪 Health check (QA)'
+                  continueOnError: true
+
+# ════════════════════════════════════════════
+# STAGE 4 — PROD DEPLOY
+# Triggers: version tags v*.*.*
+# Approval: 2 people required
+# Strategy: staging slot swap (zero downtime!)
+# ════════════════════════════════════════════
+  - stage: DeployProd
+    displayName: '🚀 Prod — ${{ parameters.serviceName }} ⚠️'
+    dependsOn: DeployQA
+    condition: |
+      and(
+        succeeded(),
+        startsWith(variables['Build.SourceBranch'],
+          'refs/tags/v')
+      )
+    jobs:
+      - deployment: DeployProd
+        displayName: 'Deploy to prod (2 approvers)'
+        environment: 'prod'
+        pool:
+          name: devops
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+
+                - task: DownloadBuildArtifacts@1
+                  displayName: '📥 Download JAR'
+                  inputs:
+                    buildType: current
+                    downloadType: single
+                    artifactName: >
+                      ${{ parameters.serviceName }}-jar
+                    downloadPath: '$(Pipeline.Workspace)'
+
+                # Warning banner
+                - bash: |
+                    echo "╔══════════════════════════════╗"
+                    echo "║  ⚠️  PRODUCTION DEPLOY        ║"
+                    echo "║  Service: ${{ parameters.serviceName }}"
+                    echo "║  By: $(Build.RequestedFor)"
+                    echo "║  Time: $(date -u)"
+                    echo "╚══════════════════════════════╝"
+                  displayName: '⚠️ Prod warning'
+
+                # Deploy to STAGING slot first!
+                - task: AzureWebApp@1
+                  displayName: '🚀 Deploy → staging slot'
+                  inputs:
+                    azureSubscription: >
+                      myh-emr-azure-connection
+                    appType: webAppLinux
+                    appName: '${{ parameters.prodAppName }}'
+                    deployToSlotOrASE: true
+                    resourceGroupName: 'rg-prod-app'
+                    slotName: 'staging'
+                    package: >
+                      $(Pipeline.Workspace)/
+                      ${{ parameters.serviceName }}-jar/*.jar
+                    runtimeStack: >
+                      JAVA|${{ parameters.javaVersion }}-java${{ parameters.javaVersion }}
+                    startUpCommand: >
+                      java -jar
+                      /home/site/wwwroot/*.jar
+                    appSettings: |
+                      -SPRING_PROFILES_ACTIVE prod
+                      -JAVA_OPTS "-Xms512m -Xmx1024m"
+
+                # Test staging BEFORE swap
+                - bash: |
+                    echo "⏳ Waiting 60s for staging startup..."
+                    sleep 60
+                    APP="${{ parameters.prodAppName }}"
+                    PATH="${{ parameters.healthCheckPath }}"
+                    URL="https://${APP}-staging.azurewebsites.net${PATH}"
+                    echo "🔍 Checking staging: $URL"
+                    for i in 1 2 3; do
+                      STATUS=$(curl -s -o /dev/null \
+                        -w "%{http_code}" \
+                        --max-time 30 "$URL" \
+                        || echo "000")
+                      echo "Attempt $i: $STATUS"
+                      [ "$STATUS" = "200" ] && break
+                      sleep 20
+                    done
+                    if [ "$STATUS" != "200" ]; then
+                      echo "❌ Staging health check FAILED!"
+                      echo "❌ NOT swapping to production!"
+                      exit 1
+                    fi
+                    echo "✅ Staging healthy — ready to swap!"
+                  displayName: '🧪 Health check (staging)'
+
+                # Swap staging → production
+                # ZERO DOWNTIME! ✅
+                - task: AzureAppServiceManage@0
+                  displayName: '🔄 Swap staging → production'
+                  inputs:
+                    azureSubscription: >
+                      myh-emr-azure-connection
+                    Action: 'Swap Slots'
+                    WebAppName: '${{ parameters.prodAppName }}'
+                    ResourceGroupName: 'rg-prod-app'
+                    SourceSlot: 'staging'
+                    PreserveVnet: true
+
+                # Final prod health check
+                - bash: |
+                    echo "⏳ Waiting 30s after swap..."
+                    sleep 30
+                    APP="${{ parameters.prodAppName }}"
+                    PATH="${{ parameters.healthCheckPath }}"
+                    URL="https://${APP}.azurewebsites.net${PATH}"
+                    echo "🔍 Checking prod: $URL"
+                    STATUS=$(curl -s -o /dev/null \
+                      -w "%{http_code}" \
+                      --max-time 30 "$URL" \
+                      || echo "000")
+                    if [ "$STATUS" = "200" ]; then
+                      echo "✅ PRODUCTION healthy!"
+                      echo "✅ Deploy complete!"
+                    else
+                      echo "⚠️ Status: $STATUS"
+                      echo "⚠️ Check prod logs!"
+                    fi
+                  displayName: '🧪 Health check (prod)'
+                  continueOnError: true

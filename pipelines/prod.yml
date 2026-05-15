@@ -1,0 +1,47 @@
+# =============================================================================
+# Prod pipeline — plan on PR, apply on merge to main, manual approval required.
+#
+# Required ADO objects (one-time setup):
+#   - Service connection: sc-terraform-prod (ARM, workload identity / OIDC)
+#       SP needs: Contributor on rg-prod-{network,security,app,data,monitor}
+#                 + Storage Blob Data Contributor on sttechfronzstate001/tfstate
+#   - Environment:        techfronz-prod with manual approval check configured
+#                         (Approvals & checks → Approvals → add approver group;
+#                         consider also a Business Hours / branch control check)
+#   - Variable group:     techfronz-prod with secret postgresql_admin_password
+# =============================================================================
+
+trigger:
+  branches:
+    include:
+      - main
+  paths:
+    include:
+      - '*.tf'
+      - 'modules/**'
+      - 'prod.tfvars'
+      - 'backend-prod.hcl'
+      - 'pipelines/prod.yml'
+      - 'pipelines/templates/**'
+
+pr:
+  branches:
+    include:
+      - main
+  paths:
+    include:
+      - '*.tf'
+      - 'modules/**'
+      - 'prod.tfvars'
+      - 'backend-prod.hcl'
+      - 'pipelines/prod.yml'
+      - 'pipelines/templates/**'
+
+extends:
+  template: templates/terraform-stages.yml
+  parameters:
+    environment: prod
+    serviceConnection: sc-terraform-prod
+    tfvarsFile: prod.tfvars
+    backendConfigFile: backend-prod.hcl
+    variableGroup: techfronz-prod
