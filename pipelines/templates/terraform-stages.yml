@@ -95,13 +95,13 @@ stages:
           - task: PublishPipelineArtifact@1
             displayName: 'Publish tfplan binary'
             inputs:
-              targetPath: $(Build.SourcesDirectory)/terraform-platform/tfplan
+              targetPath: $(Build.SourcesDirectory)/tfplan
               artifact: tfplan-${{ parameters.environment }}-$(Build.BuildId)
 
           - task: PublishPipelineArtifact@1
             displayName: 'Publish tfplan summary'
             inputs:
-              targetPath: $(Build.SourcesDirectory)/terraform-platform/tfplan.txt
+              targetPath: $(Build.SourcesDirectory)/tfplan.txt
               artifact: tfplan-summary-${{ parameters.environment }}-$(Build.BuildId)
 
   - stage: Apply
