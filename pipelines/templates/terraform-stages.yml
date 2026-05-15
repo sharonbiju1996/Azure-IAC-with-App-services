@@ -44,7 +44,6 @@ stages:
         steps:
           - checkout: self
 
-
           - task: AzureCLI@2
             displayName: 'terraform fmt / init / validate / plan'
             inputs:
@@ -55,6 +54,16 @@ stages:
               workingDirectory: $(Build.SourcesDirectory)/terraform-platform
               inlineScript: |
                 set -euo pipefail
+
+                # Install Terraform if not present
+                if ! command -v terraform &>/dev/null; then
+                  echo "Installing Terraform ${{ parameters.terraformVersion }}..."
+                  wget -q https://releases.hashicorp.com/terraform/${{ parameters.terraformVersion }}/terraform_${{ parameters.terraformVersion }}_linux_amd64.zip
+                  unzip -o terraform_${{ parameters.terraformVersion }}_linux_amd64.zip
+                  sudo mv terraform /usr/local/bin/
+                  rm -f terraform_${{ parameters.terraformVersion }}_linux_amd64.zip
+                fi
+                terraform version
 
                 export ARM_USE_OIDC=true
                 export ARM_USE_AZUREAD=true
@@ -74,7 +83,6 @@ stages:
                   -out=tfplan \
                   -detailed-exitcode || EXITCODE=$?
 
-                # 0 = no changes, 2 = changes present, anything else = real error
                 if [[ "${EXITCODE:-0}" == "1" ]]; then
                   echo "##vso[task.logissue type=error]terraform plan failed"
                   exit 1
@@ -99,8 +107,6 @@ stages:
   - stage: Apply
     displayName: 'Apply (${{ parameters.environment }})'
     dependsOn: Validate_Plan
-    # Skip apply on PRs — plan-only there. On push to the default branch, run
-    # apply (gated by environment approval for qa/prod).
     condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'))
     variables:
       - group: ${{ parameters.variableGroup }}
@@ -119,7 +125,6 @@ stages:
                 - download: current
                   artifact: tfplan-${{ parameters.environment }}-$(Build.BuildId)
 
-
                 - task: AzureCLI@2
                   displayName: 'terraform init + apply'
                   inputs:
@@ -130,6 +135,16 @@ stages:
                     workingDirectory: $(Build.SourcesDirectory)/terraform-platform
                     inlineScript: |
                       set -euo pipefail
+
+                      # Install Terraform if not present
+                      if ! command -v terraform &>/dev/null; then
+                        echo "Installing Terraform ${{ parameters.terraformVersion }}..."
+                        wget -q https://releases.hashicorp.com/terraform/${{ parameters.terraformVersion }}/terraform_${{ parameters.terraformVersion }}_linux_amd64.zip
+                        unzip -o terraform_${{ parameters.terraformVersion }}_linux_amd64.zip
+                        sudo mv terraform /usr/local/bin/
+                        rm -f terraform_${{ parameters.terraformVersion }}_linux_amd64.zip
+                      fi
+                      terraform version
 
                       export ARM_USE_OIDC=true
                       export ARM_USE_AZUREAD=true
