@@ -20,8 +20,8 @@ apim_enable_managed_identity = false
 # Per-API validate-jwt policy targets the EMR app registration in the
 # myh tenant. Login is the auth entry point and stays unauthenticated;
 # every other API requires a valid JWT with this aud claim.
-apim_jwt_tenant_id = "fc9d8893-8e6f-4891-b84e-a03b5a331e83"
-apim_jwt_client_id = "beeb904c-80ec-4013-abbd-2238da1f3cba"
+apim_jwt_tenant_id = "eee38d1e-0ec8-4da8-a7a1-9c9b5833b886"
+apim_jwt_client_id = "ba514563-1f88-43af-8eed-b2619ae9239e"
 
 apim_apis = {
   "login-api" = {
@@ -90,11 +90,119 @@ apim_apis = {
     path             = "api/abdm/m3"
     backend_hostname = "app-carefronz-emr-dev-abdm-m3.azurewebsites.net"
   }
+  "patient-api" = {
+    display_name     = "Patient Service"
+    path             = "api/patient"
+    backend_hostname = "app-carefronz-emr-dev-patient-service.azurewebsites.net"
+  }
+  "python-ai-api" = {
+    display_name     = "Python AI"
+    path             = "api/ai"
+    backend_hostname = "app-carefronz-emr-dev-python-ai.azurewebsites.net"
+  }
+  "terminology-api" = {
+    display_name     = "Terminology Proxy"
+    path             = "api/terminology"
+    backend_hostname = "app-carefronz-emr-dev-terminology-proxy.azurewebsites.net"
+    jwt_required     = false
+  }
+  "health-repo-api" = {
+    display_name     = "Health Repo Service"
+    path             = "api/health-repo"
+    backend_hostname = "app-carefronz-emr-dev-health-repo-service.azurewebsites.net"
+  }
+  "qa-login-api" = {
+    display_name     = "[QA] Login Service"
+    path             = "api/qa/login"
+    backend_hostname = "app-carefronz-emr-qa-login.azurewebsites.net"
+    jwt_required     = false
+  }
+  "qa-hospital-api" = {
+    display_name     = "[QA] Hospital Management"
+    path             = "api/qa/hospital"
+    backend_hostname = "app-carefronz-emr-qa-hospital-management.azurewebsites.net"
+  }
+  "qa-billing-api" = {
+    display_name     = "[QA] Billing Management"
+    path             = "api/qa/billing"
+    backend_hostname = "app-carefronz-emr-qa-billing-management.azurewebsites.net"
+  }
+  "qa-user-management-api" = {
+    display_name     = "[QA] User Management"
+    path             = "api/qa/user"
+    backend_hostname = "app-carefronz-emr-qa-user-management.azurewebsites.net"
+  }
+  "qa-op-registration-api" = {
+    display_name     = "[QA] OP Registration"
+    path             = "api/qa/registration"
+    backend_hostname = "app-carefronz-emr-qa-op-registration.azurewebsites.net"
+  }
+  "qa-op-consultation-api" = {
+    display_name     = "[QA] OP Consultation"
+    path             = "api/qa/consultation"
+    backend_hostname = "app-carefronz-emr-qa-op-consultation.azurewebsites.net"
+  }
+  "qa-audit-api" = {
+    display_name     = "[QA] Audit Service"
+    path             = "api/qa/audit"
+    backend_hostname = "app-carefronz-emr-qa-audit-service.azurewebsites.net"
+  }
+  "qa-notification-api" = {
+    display_name     = "[QA] Notification Service"
+    path             = "api/qa/notification"
+    backend_hostname = "app-carefronz-emr-qa-notification-service.azurewebsites.net"
+  }
+  "qa-queue-api" = {
+    display_name     = "[QA] Queue Management"
+    path             = "api/qa/queue"
+    backend_hostname = "app-carefronz-emr-qa-queue-management.azurewebsites.net"
+  }
+  "qa-file-api" = {
+    display_name     = "[QA] File Management"
+    path             = "api/qa/file"
+    backend_hostname = "app-carefronz-emr-qa-file-management.azurewebsites.net"
+  }
+  "qa-abdm-m1-api" = {
+    display_name     = "[QA] ABDM M1"
+    path             = "api/qa/abdm/m1"
+    backend_hostname = "app-carefronz-emr-qa-abdm-m1.azurewebsites.net"
+  }
+  "qa-abdm-m2-api" = {
+    display_name     = "[QA] ABDM M2"
+    path             = "api/qa/abdm/m2"
+    backend_hostname = "app-carefronz-emr-qa-abdm-m2.azurewebsites.net"
+  }
+  "qa-abdm-m3-api" = {
+    display_name     = "[QA] ABDM M3"
+    path             = "api/qa/abdm/m3"
+    backend_hostname = "app-carefronz-emr-qa-abdm-m3.azurewebsites.net"
+  }
+  "qa-patient-api" = {
+    display_name     = "[QA] Patient Service"
+    path             = "api/qa/patient"
+    backend_hostname = "app-carefronz-emr-qa-patient-service.azurewebsites.net"
+  }
+  "qa-python-ai-api" = {
+    display_name     = "[QA] Python AI"
+    path             = "api/qa/ai"
+    backend_hostname = "app-carefronz-emr-qa-python-ai.azurewebsites.net"
+  }
+  "qa-terminology-api" = {
+    display_name     = "[QA] Terminology Proxy"
+    path             = "api/qa/terminology"
+    backend_hostname = "app-carefronz-emr-qa-terminology-proxy.azurewebsites.net"
+    jwt_required     = false
+  }
+  "qa-health-repo-api" = {
+    display_name     = "[QA] Health Repo Service"
+    path             = "api/qa/health-repo"
+    backend_hostname = "app-carefronz-emr-qa-health-repo-service.azurewebsites.net"
+  }
 }
 
 # Front Door
 frontdoor_name            = "afd-careforz-001"
-waf_mode                  = "Prevention"
+waf_mode                  = "Detection"
 custom_domain_host_name   = "*.careforz.com"
 keyvault_certificate_name = "myh-wildcard-cert"
 
@@ -107,8 +215,23 @@ security_contact_email = "security@careforz.com"
 # applies incrementally. Fill these in once the KV and storage that back FD
 # are in place, and Front Door will light up.
 # ---------------------------------------------------------------------------
-frontdoor_keyvault_id           = null
-frontdoor_keyvault_uri          = null
-frontdoor_storage_account_id    = null
-frontdoor_storage_blob_hostname = null
-frontdoor_enable_custom_domain  = false
+
+frontdoor_keyvault_id           = "/subscriptions/485bee82-6878-4988-8e70-eedc182e219e/resourceGroups/rg-dev-security/providers/Microsoft.KeyVault/vaults/kv-carefronz-dev-001"
+frontdoor_keyvault_uri          = "https://kv-carefronz-dev-001.vault.azure.net/"
+frontdoor_storage_account_id    = "/subscriptions/485bee82-6878-4988-8e70-eedc182e219e/resourceGroups/rg-dev-data/providers/Microsoft.Storage/storageAccounts/microfrontendbuildscf001"
+frontdoor_storage_blob_hostname = "microfrontendbuildscf001.blob.core.windows.net"
+frontdoor_enable_custom_domain  = true
+frontdoor_custom_domains = {
+  "dev" = "dev.careforz.com"
+  "qa"  = "qa.careforz.com"
+}
+
+
+frontdoor_shell_hostname = "app-carefronz-emr-dev-shell.azurewebsites.net"
+frontdoor_abha_ui_hostname = "app-carefronz-emr-dev-abdm-m1-ui.azurewebsites.net"
+
+frontdoor_qa_shell_hostname    = "app-carefronz-emr-qa-shell.azurewebsites.net"
+frontdoor_abha_qa_hostname     = "app-carefronz-emr-qa-abdm-m1-ui.azurewebsites.net"
+frontdoor_patient_dev_hostname = "cfpatientportaldev001.z29.web.core.windows.net"
+frontdoor_patient_qa_hostname  = "cfpatientportalqa001.z29.web.core.windows.net"  
+entra_verification_txt = "MS=ms23952872"

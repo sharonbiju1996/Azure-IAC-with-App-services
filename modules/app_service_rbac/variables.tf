@@ -21,3 +21,9 @@ variable "servicebus_topic_ids" {
   description = "Map of topic key -> topic resource ID, from platform_servicebus.topic_ids."
   type        = map(string)
 }
+
+variable "acr_id" {
+  description = "Resource ID of the Azure Container Registry"
+  type        = string
+  default     = null
+}

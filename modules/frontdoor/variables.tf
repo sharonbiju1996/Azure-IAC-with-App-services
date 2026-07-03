@@ -68,3 +68,60 @@ variable "tags" {
   type    = map(string)
   default = {}
 }
+
+
+# Add this new variable for multiple environments
+variable "static_origins" {
+  description = "Map of environment to blob storage origin. Key is env name (dev/qa/prod)."
+  type = map(object({
+    storage_account_id    = string
+    storage_blob_hostname = string
+    host_name             = string
+  }))
+  default = {}
+}
+
+# Map of custom domains per environment
+# e.g. { "dev" = "dev.careforz.com", "qa" = "qa.careforz.com" }
+variable "custom_domains" {
+  description = "Map of environment name to custom domain hostname"
+  type        = map(string)
+  default     = {}
+}
+
+variable "shell_hostname" {
+  description = "Shell app service hostname (e.g. app-carefronz-emr-dev-shell.azurewebsites.net)"
+  type        = string
+  default     = null
+}
+
+variable "abha_ui_hostname" {
+  description = "Hostname of abdm-m1-ui app service for abha.careforz.com"
+  type        = string
+  default     = null
+}
+
+
+variable "qa_shell_hostname" {
+  description = "QA Shell app service hostname"
+  type        = string
+  default     = null
+}
+
+variable "abha_qa_hostname" {
+  description = "QA ABHA UI app service hostname for abha-qa.careforz.com"
+  type        = string
+  default     = null
+}
+
+variable "patient_dev_hostname" {
+  description = "Patient portal dev static website hostname (e.g. cfpatientportaldev001.z29.web.core.windows.net)"
+  type        = string
+  default     = null
+}
+
+variable "patient_qa_hostname" {
+  description = "Patient portal QA static website hostname (e.g. cfpatientportalqa001.z29.web.core.windows.net)"
+  type        = string
+  default     = null
+}

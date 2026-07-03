@@ -157,3 +157,48 @@ variable "frontdoor_enable_custom_domain" {
   type        = bool
   default     = false
 }
+
+variable "frontdoor_custom_domains" {
+  description = "Map of environment name to custom domain hostname"
+  type        = map(string)
+  default     = {}
+}
+
+variable "frontdoor_shell_hostname" {
+  description = "Shell app service hostname"
+  type        = string
+  default     = null
+}
+
+variable "frontdoor_abha_ui_hostname" {
+  description = "Hostname of abdm-m1-ui app service for abha.careforz.com"
+  type        = string
+  default     = null
+}
+
+variable "entra_verification_txt" {
+  description = "Microsoft Entra domain verification TXT record value"
+  type        = string
+  default     = null
+}
+
+
+variable "frontdoor_qa_shell_hostname" {
+  type    = string
+  default = null
+}
+
+variable "frontdoor_abha_qa_hostname" {
+  type    = string
+  default = null
+}
+
+variable "frontdoor_patient_dev_hostname" {
+  type    = string
+  default = null
+}
+
+variable "frontdoor_patient_qa_hostname" {
+  type    = string
+  default = null
+}

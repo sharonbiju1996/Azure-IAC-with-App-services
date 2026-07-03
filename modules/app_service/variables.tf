@@ -90,3 +90,65 @@ variable "tags" {
   type    = map(string)
   default = {}
 }
+
+variable "log_analytics_workspace_id" {
+  description = "Log Analytics workspace ID for diagnostic settings"
+  type        = string
+  default     = null
+}
+
+variable "global_extra_ip_allows" {
+  description = "IP allow rules appended to ALL app services (e.g. APIM public IP)."
+  type = list(object({
+    name       = string
+    priority   = number
+    ip_address = string
+  }))
+  default = []
+}
+
+variable "worker_count" {
+  description = "Number of workers for the App Service Plan"
+  type        = number
+  default     = 1
+}
+
+variable "app_service_plan_b_name" {
+  description = "Second App Service Plan name"
+  type        = string
+}
+
+variable "app_service_plan_b_sku" {
+  description = "Second App Service Plan SKU"
+  type        = string
+  default     = "B3"
+}
+
+variable "app_insights_instrumentation_key" {
+  description = "Application Insights instrumentation key"
+  type        = string
+  default     = null
+  sensitive   = true
+}
+
+variable "shell_app_service_name" {
+  description = "Name of the Windows shell app service"
+  type        = string
+}
+
+variable "windows_app_service_plan_name" {
+  description = "Name of the Windows app service plan"
+  type        = string
+}
+
+variable "windows_app_service_plan_sku" {
+  description = "SKU of the Windows app service plan"
+  type        = string
+  default     = "B2"
+}
+
+variable "shell_cors_allowed_origins" {
+  description = "CORS allowed origins for shell app"
+  type        = list(string)
+  default     = []
+}

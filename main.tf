@@ -63,7 +63,8 @@ module "platform_storage" {
   frontend_public_network_access_enabled   = var.frontend_storage_public_network_access_enabled
   frontend_allow_nested_items_to_be_public = var.frontend_storage_allow_nested_items_to_be_public
 
-  devops_principal_object_id = var.devops_principal_object_id
+  patient_portal_storage_account_name = var.patient_portal_storage_account_name
+  devops_principal_object_id          = var.devops_principal_object_id
 
   tags = merge(var.tags, {
     project     = "azure-platform"
@@ -140,15 +141,52 @@ module "platform_app_service" {
   apim_subnet_cidr             = var.subnets["apim"].address_prefixes[0]
   vnet_integration_subnet_cidr = var.subnets["vnet_integration"].address_prefixes[0]
 
-  app_insights_connection_string = var.app_insights_connection_string
+  app_insights_connection_string   = var.app_insights_connection_string
+  app_insights_instrumentation_key = var.app_insights_instrumentation_key
+  log_analytics_workspace_id     = var.log_analytics_workspace_id
   enable_deployment_slots        = var.enable_deployment_slots
   enable_autoscale               = var.enable_autoscale
 
-  login_extra_ip_allows = var.login_extra_ip_allows
+  login_extra_ip_allows   = var.login_extra_ip_allows
+  global_extra_ip_allows  = var.global_extra_ip_allows
+  app_service_plan_b_name = var.app_service_plan_b_name
+  app_service_plan_b_sku  = var.app_service_plan_b_sku
+
+  shell_app_service_name        = var.shell_app_service_name
+  windows_app_service_plan_name = var.windows_app_service_plan_name
+  windows_app_service_plan_sku  = var.windows_app_service_plan_sku
+  shell_cors_allowed_origins = [
+    "https://dev.careforz.com",
+    "https://qa.careforz.com",
+    "https://abha.careforz.com",
+  ]
 
   tags = merge(var.tags, {
     project     = "azure-platform"
     environment = var.environment
+  })
+}
+
+# ---------------------------------------------------------------------------
+# Azure Container Registry — hosts docker images for python-ai service.
+# Resolves to either a newly-created ACR or an existing one, depending on
+# create_acr. Dev creates "acremrcfdev"; qa reuses it by default.
+# ---------------------------------------------------------------------------
+module "platform_acr" {
+  source                           = "./modules/acr_resolver"
+  create_acr                       = var.create_acr
+  acr_name                         = var.acr_name
+  existing_acr_name                = var.existing_acr_name
+  existing_acr_resource_group_name = var.existing_acr_resource_group_name
+  resource_group_name              = module.env_resource_groups.resource_group_names["app"]
+  location                         = var.location
+  sku                              = "Basic"
+  admin_enabled                    = false
+
+  tags = merge(var.tags, {
+    project     = "azure-platform"
+    environment = var.environment
+    managed_by  = "terraform"
   })
 }
 
@@ -160,85 +198,10 @@ module "platform_app_service_rbac" {
   patientdocuments_container_id = module.platform_storage.patientdocuments_container_id
   servicebus_id                 = module.platform_servicebus.servicebus_id
   servicebus_topic_ids          = module.platform_servicebus.topic_ids
+  acr_id                        = module.platform_acr.acr_id
 }
 
-# ---------------------------------------------------------------------------
-# Windows shell web app. The shell is Node on Windows, so it gets its own
-# Windows App Service Plan — modules/app_service is Linux-only. Same VNet
-# integration, identity, and ip_restriction posture as the Linux apps.
-# ---------------------------------------------------------------------------
-resource "azurerm_service_plan" "windows" {
-  name                = var.windows_app_service_plan_name
-  location            = var.location
-  resource_group_name = module.env_resource_groups.resource_group_names["app"]
-  os_type             = "Windows"
-  sku_name            = var.windows_app_service_plan_sku
-
-  tags = merge(var.tags, {
-    project     = "azure-platform"
-    environment = var.environment
-    managed_by  = "terraform"
-  })
-}
-
-resource "azurerm_windows_web_app" "shell" {
-  name                = var.shell_app_service_name
-  location            = var.location
-  resource_group_name = module.env_resource_groups.resource_group_names["app"]
-  service_plan_id     = azurerm_service_plan.windows.id
-
-  https_only                = true
-  virtual_network_subnet_id = module.platform_vnet.subnet_ids["vnet_integration"]
-
-  identity {
-    type = "SystemAssigned"
-  }
-
-  site_config {
-    minimum_tls_version               = "1.2"
-    always_on                         = true
-    health_check_path                 = "/health"
-    health_check_eviction_time_in_min = 2
-    vnet_route_all_enabled            = true
-
-    application_stack {
-      node_version = "~20"
-    }
-
-    ip_restriction {
-      name       = "allow-apim"
-      priority   = 100
-      action     = "Allow"
-      ip_address = var.subnets["apim"].address_prefixes[0]
-    }
-
-    ip_restriction {
-      name       = "allow-vnet-integration"
-      priority   = 200
-      action     = "Allow"
-      ip_address = var.subnets["vnet_integration"].address_prefixes[0]
-    }
-
-    ip_restriction {
-      name       = "deny-all"
-      priority   = 300
-      action     = "Deny"
-      ip_address = "0.0.0.0/0"
-    }
-  }
-
-  app_settings = {
-    APPLICATIONINSIGHTS_CONNECTION_STRING = var.app_insights_connection_string
-    WEBSITE_DNS_SERVER                    = "168.63.129.16"
-    WEBSITE_NODE_DEFAULT_VERSION          = "~20"
-  }
-
-  tags = merge(var.tags, {
-    project     = "azure-platform"
-    environment = var.environment
-    managed_by  = "terraform"
-  })
-}
+# Shell app service is now managed inside platform_app_service module
 
 module "platform_policy" {
   source = "./modules/policy"
@@ -330,4 +293,27 @@ module "platform_private_endpoints" {
     project     = "azure-platform"
     environment = var.environment
   })
+}
+
+# ---------------------------------------------------------------------------
+# Moved blocks — shell resources moved into platform_app_service module
+# ---------------------------------------------------------------------------
+moved {
+  from = azurerm_service_plan.windows
+  to   = module.platform_app_service.azurerm_service_plan.windows
+}
+
+moved {
+  from = azurerm_windows_web_app.shell
+  to   = module.platform_app_service.azurerm_windows_web_app.shell
+}
+
+# ---------------------------------------------------------------------------
+# Moved block — ACR resource address shifted when platform_acr switched to
+# the acr_resolver wrapper module. Same underlying Azure resource, no
+# destroy/recreate.
+# ---------------------------------------------------------------------------
+moved {
+  from = module.platform_acr.azurerm_container_registry.this
+  to   = module.platform_acr.azurerm_container_registry.this[0]
 }

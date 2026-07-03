@@ -387,3 +387,61 @@ variable "login_extra_ip_allows" {
   default = []
 }
 
+variable "global_extra_ip_allows" {
+  description = "IP allow rules appended to ALL app services"
+  type = list(object({
+    name       = string
+    priority   = number
+    ip_address = string
+  }))
+  default = []
+}
+
+variable "patient_portal_storage_account_name" {
+  description = "Name of the patient upload portal storage account"
+  type        = string
+  default     = "cfpatientportaldev001"
+}
+
+variable "app_service_plan_b_name" {
+  description = "Second App Service Plan name for ABDM services"
+  type        = string
+  default     = "asp-emr-dev-002"
+}
+
+variable "app_service_plan_b_sku" {
+  description = "Second App Service Plan SKU"
+  type        = string
+  default     = "B3"
+}
+
+variable "app_insights_instrumentation_key" {
+  description = "Application Insights instrumentation key"
+  type        = string
+  default     = null
+  sensitive   = true
+}
+
+variable "create_acr" {
+  description = "Whether this environment creates its own ACR. Dev creates acremrcfdev by default; qa reuses it."
+  type        = bool
+  default     = true
+}
+
+variable "acr_name" {
+  description = "Name of the ACR to create when create_acr = true. Must be globally unique."
+  type        = string
+  default     = "acremrcfdev"
+}
+
+variable "existing_acr_name" {
+  description = "Name of existing ACR to reference when create_acr = false"
+  type        = string
+  default     = "acremrcfdev"
+}
+
+variable "existing_acr_resource_group_name" {
+  description = "Resource group of existing ACR to reference when create_acr = false"
+  type        = string
+  default     = "rg-dev-app"
+}

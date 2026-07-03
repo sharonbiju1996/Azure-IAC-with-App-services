@@ -79,7 +79,7 @@ variable "cors_allowed_origins" {
 variable "cors_allowed_methods" {
   description = "HTTP methods allowed by the per-API CORS policy."
   type        = list(string)
-  default     = ["GET", "POST", "PUT", "DELETE", "OPTIONS"]
+  default     = ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"]
 }
 
 variable "cors_allowed_headers" {

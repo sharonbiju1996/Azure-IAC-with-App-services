@@ -122,3 +122,19 @@ resource "azurerm_storage_container" "data_fhir_patient_documents" {
 
   depends_on = [azurerm_role_assignment.terraform_blob_data]
 }
+
+resource "azurerm_storage_account" "patient_portal" {
+  name                     = var.patient_portal_storage_account_name
+  resource_group_name      = var.resource_group_name
+  location                 = var.location
+  account_tier             = "Standard"
+  account_replication_type = var.account_replication_type
+  account_kind             = "StorageV2"
+
+  static_website {
+    index_document     = "index.html"
+    error_404_document = "index.html"
+  }
+
+  tags = local.common_tags
+}

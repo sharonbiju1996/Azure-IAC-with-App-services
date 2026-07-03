@@ -80,7 +80,7 @@ resource "azurerm_cdn_frontdoor_origin_group" "apim" {
   }
 
   health_probe {
-    path                = "/status-0123456789abcdef"
+    path                = "/api/login/actuator/health"
     protocol            = "Https"
     interval_in_seconds = 30
     request_type        = "HEAD"
@@ -141,6 +141,10 @@ resource "azurerm_cdn_frontdoor_origin" "static" {
     location               = var.location
     private_link_target_id = var.storage_account_id
   }
+
+  lifecycle {
+    ignore_changes = [private_link]
+  }
 }
 
 # =============================================================================
@@ -182,7 +186,10 @@ resource "azurerm_cdn_frontdoor_route" "apim" {
   cdn_frontdoor_origin_group_id = azurerm_cdn_frontdoor_origin_group.apim.id
   cdn_frontdoor_origin_ids      = [azurerm_cdn_frontdoor_origin.apim.id]
 
-  cdn_frontdoor_custom_domain_ids = azurerm_cdn_frontdoor_custom_domain.wildcard[*].id
+  cdn_frontdoor_custom_domain_ids = concat(
+    azurerm_cdn_frontdoor_custom_domain.wildcard[*].id,
+    [for d in azurerm_cdn_frontdoor_custom_domain.env : d.id]
+  )
 
   supported_protocols    = ["Http", "Https"]
   https_redirect_enabled = true
@@ -192,27 +199,7 @@ resource "azurerm_cdn_frontdoor_route" "apim" {
   # No cache block — caching disabled for API traffic.
 }
 
-resource "azurerm_cdn_frontdoor_route" "static" {
-  name                          = "static-route"
-  cdn_frontdoor_endpoint_id     = azurerm_cdn_frontdoor_endpoint.this.id
-  cdn_frontdoor_origin_group_id = azurerm_cdn_frontdoor_origin_group.static.id
-  cdn_frontdoor_origin_ids      = [azurerm_cdn_frontdoor_origin.static.id]
-
-  cdn_frontdoor_custom_domain_ids = azurerm_cdn_frontdoor_custom_domain.wildcard[*].id
-
-  supported_protocols    = ["Http", "Https"]
-  https_redirect_enabled = true
-  patterns_to_match      = ["/*"]
-  forwarding_protocol    = "HttpsOnly"
-
-  cache {
-    query_string_caching_behavior = "IgnoreQueryString"
-    compression_enabled           = true
-    content_types_to_compress     = local.compressed_content_types
-  }
-
-  cdn_frontdoor_rule_set_ids = [azurerm_cdn_frontdoor_rule_set.static_cache.id]
-}
+# static-route removed - shell app handles all routing
 
 # =============================================================================
 # WAF Policy: Prevention mode with DefaultRuleSet 2.1 + BotManager 1.0
@@ -258,8 +245,426 @@ resource "azurerm_cdn_frontdoor_security_policy" "this" {
             cdn_frontdoor_domain_id = domain.value
           }
         }
+        dynamic "domain" {
+          for_each = azurerm_cdn_frontdoor_custom_domain.env
+          content {
+            cdn_frontdoor_domain_id = domain.value.id
+          }
+        }
         patterns_to_match = ["/*"]
       }
     }
   }
+}
+
+# =============================================================================
+# Per-environment custom domains (dev.careforz.com, qa.careforz.com etc.)
+# =============================================================================
+resource "azurerm_cdn_frontdoor_custom_domain" "env" {
+  for_each = var.enable_custom_domain ? var.custom_domains : {}
+
+  name                     = replace(each.value, ".", "-")
+  cdn_frontdoor_profile_id = azurerm_cdn_frontdoor_profile.this.id
+  host_name                = each.value
+
+  tls {
+    certificate_type        = "CustomerCertificate"
+    cdn_frontdoor_secret_id = azurerm_cdn_frontdoor_secret.wildcard_cert[0].id
+    minimum_tls_version     = "TLS12"
+  }
+
+  depends_on = [azurerm_cdn_frontdoor_secret.wildcard_cert]
+}
+
+# =============================================================================
+# Origin Group 3: Shell App Service
+# =============================================================================
+resource "azurerm_cdn_frontdoor_origin_group" "shell" {
+  count                    = var.shell_hostname != null ? 1 : 0
+  name                     = "shell-origin-group"
+  cdn_frontdoor_profile_id = azurerm_cdn_frontdoor_profile.this.id
+  session_affinity_enabled = false
+
+  load_balancing {
+    sample_size                 = 4
+    successful_samples_required = 3
+  }
+
+  health_probe {
+    path                = "/"
+    protocol            = "Https"
+    interval_in_seconds = 30
+    request_type        = "GET"
+  }
+}
+
+resource "azurerm_cdn_frontdoor_origin" "shell" {
+  count                         = var.shell_hostname != null ? 1 : 0
+  name                          = "shell-origin"
+  cdn_frontdoor_origin_group_id = azurerm_cdn_frontdoor_origin_group.shell[0].id
+  enabled                       = true
+
+  host_name                      = var.shell_hostname
+  origin_host_header             = var.shell_hostname
+  https_port                     = 443
+  priority                       = 1
+  weight                         = 1000
+  certificate_name_check_enabled = true
+}
+
+# =============================================================================
+# Shell route: /* → shell app service
+# =============================================================================
+
+resource "azurerm_cdn_frontdoor_route" "shell" {
+  count                         = var.shell_hostname != null ? 1 : 0
+  name                          = "shell-route"
+  cdn_frontdoor_endpoint_id     = azurerm_cdn_frontdoor_endpoint.this.id
+  cdn_frontdoor_origin_group_id = azurerm_cdn_frontdoor_origin_group.shell[0].id
+  cdn_frontdoor_origin_ids      = [azurerm_cdn_frontdoor_origin.shell[0].id]
+
+  cdn_frontdoor_custom_domain_ids = [
+    for d in azurerm_cdn_frontdoor_custom_domain.env : d.id
+    if d.host_name == "dev.careforz.com"
+  ]
+
+  supported_protocols    = ["Http", "Https"]
+  https_redirect_enabled = true
+  patterns_to_match      = ["/*"]
+  forwarding_protocol    = "HttpsOnly"
+}
+
+# =============================================================================
+# Origin Group 4: ABHA UI (abdm-m1-ui app service)
+# =============================================================================
+resource "azurerm_cdn_frontdoor_origin_group" "abha" {
+  count                    = var.abha_ui_hostname != null ? 1 : 0
+  name                     = "abha-origin-group"
+  cdn_frontdoor_profile_id = azurerm_cdn_frontdoor_profile.this.id
+  session_affinity_enabled = false
+
+  load_balancing {
+    sample_size                 = 4
+    successful_samples_required = 3
+  }
+
+  health_probe {
+    path                = "/index.html"
+    protocol            = "Https"
+    interval_in_seconds = 30
+    request_type        = "GET"
+  }
+}
+
+resource "azurerm_cdn_frontdoor_origin" "abha" {
+  count                         = var.abha_ui_hostname != null ? 1 : 0
+  name                          = "abha-origin"
+  cdn_frontdoor_origin_group_id = azurerm_cdn_frontdoor_origin_group.abha[0].id
+  enabled                       = true
+
+  host_name                      = var.abha_ui_hostname
+  origin_host_header             = var.abha_ui_hostname
+  https_port                     = 443
+  priority                       = 1
+  weight                         = 1000
+  certificate_name_check_enabled = true
+}
+
+resource "azurerm_cdn_frontdoor_custom_domain" "abha" {
+  count                    = var.abha_ui_hostname != null && var.enable_custom_domain ? 1 : 0
+  name                     = "abha-careforz-com"
+  cdn_frontdoor_profile_id = azurerm_cdn_frontdoor_profile.this.id
+  host_name                = "abha.careforz.com"
+
+  tls {
+    certificate_type        = "CustomerCertificate"
+    cdn_frontdoor_secret_id = azurerm_cdn_frontdoor_secret.wildcard_cert[0].id
+    minimum_tls_version     = "TLS12"
+  }
+
+  depends_on = [azurerm_cdn_frontdoor_secret.wildcard_cert]
+}
+
+resource "azurerm_cdn_frontdoor_route" "abha" {
+  count                         = var.abha_ui_hostname != null ? 1 : 0
+  name                          = "abha-route"
+  cdn_frontdoor_endpoint_id     = azurerm_cdn_frontdoor_endpoint.this.id
+  cdn_frontdoor_origin_group_id = azurerm_cdn_frontdoor_origin_group.abha[0].id
+  cdn_frontdoor_origin_ids      = [azurerm_cdn_frontdoor_origin.abha[0].id]
+
+  cdn_frontdoor_custom_domain_ids = azurerm_cdn_frontdoor_custom_domain.abha[*].id
+
+  supported_protocols    = ["Http", "Https"]
+  https_redirect_enabled = true
+  patterns_to_match      = ["/*"]
+  forwarding_protocol    = "HttpsOnly"
+  link_to_default_domain = false
+}
+
+# =============================================================================
+# Origin Group 5: QA Shell App Service
+# =============================================================================
+resource "azurerm_cdn_frontdoor_origin_group" "qa_shell" {
+  count                    = var.qa_shell_hostname != null ? 1 : 0
+  name                     = "qa-shell-origin-group"
+  cdn_frontdoor_profile_id = azurerm_cdn_frontdoor_profile.this.id
+  session_affinity_enabled = false
+
+  load_balancing {
+    sample_size                 = 4
+    successful_samples_required = 3
+  }
+
+  health_probe {
+    path                = "/"
+    protocol            = "Https"
+    interval_in_seconds = 30
+    request_type        = "GET"
+  }
+}
+
+resource "azurerm_cdn_frontdoor_origin" "qa_shell" {
+  count                         = var.qa_shell_hostname != null ? 1 : 0
+  name                          = "qa-shell-origin"
+  cdn_frontdoor_origin_group_id = azurerm_cdn_frontdoor_origin_group.qa_shell[0].id
+  enabled                       = true
+
+  host_name                      = var.qa_shell_hostname
+  origin_host_header             = var.qa_shell_hostname
+  https_port                     = 443
+  priority                       = 1
+  weight                         = 1000
+  certificate_name_check_enabled = true
+}
+
+resource "azurerm_cdn_frontdoor_custom_domain" "qa_shell" {
+  count                    = var.qa_shell_hostname != null && var.enable_custom_domain ? 1 : 0
+  name                     = "qa-careforz-com"
+  cdn_frontdoor_profile_id = azurerm_cdn_frontdoor_profile.this.id
+  host_name                = "qa.careforz.com"
+
+  tls {
+    certificate_type        = "CustomerCertificate"
+    cdn_frontdoor_secret_id = azurerm_cdn_frontdoor_secret.wildcard_cert[0].id
+    minimum_tls_version     = "TLS12"
+  }
+
+  depends_on = [azurerm_cdn_frontdoor_secret.wildcard_cert]
+}
+
+resource "azurerm_cdn_frontdoor_route" "qa_shell" {
+  count                         = var.qa_shell_hostname != null ? 1 : 0
+  name                          = "qa-shell-route"
+  cdn_frontdoor_endpoint_id     = azurerm_cdn_frontdoor_endpoint.this.id
+  cdn_frontdoor_origin_group_id = azurerm_cdn_frontdoor_origin_group.qa_shell[0].id
+  cdn_frontdoor_origin_ids      = [azurerm_cdn_frontdoor_origin.qa_shell[0].id]
+
+  cdn_frontdoor_custom_domain_ids = azurerm_cdn_frontdoor_custom_domain.qa_shell[*].id
+
+  supported_protocols    = ["Http", "Https"]
+  https_redirect_enabled = true
+  patterns_to_match      = ["/*"]
+  forwarding_protocol    = "HttpsOnly"
+  link_to_default_domain = false
+}
+
+# =============================================================================
+# Origin Group 6: ABHA QA UI
+# =============================================================================
+resource "azurerm_cdn_frontdoor_origin_group" "abha_qa" {
+  count                    = var.abha_qa_hostname != null ? 1 : 0
+  name                     = "abha-qa-origin-group"
+  cdn_frontdoor_profile_id = azurerm_cdn_frontdoor_profile.this.id
+  session_affinity_enabled = false
+
+  load_balancing {
+    sample_size                 = 4
+    successful_samples_required = 3
+  }
+
+  health_probe {
+    path                = "/index.html"
+    protocol            = "Https"
+    interval_in_seconds = 30
+    request_type        = "GET"
+  }
+}
+
+resource "azurerm_cdn_frontdoor_origin" "abha_qa" {
+  count                         = var.abha_qa_hostname != null ? 1 : 0
+  name                          = "abha-qa-origin"
+  cdn_frontdoor_origin_group_id = azurerm_cdn_frontdoor_origin_group.abha_qa[0].id
+  enabled                       = true
+
+  host_name                      = var.abha_qa_hostname
+  origin_host_header             = var.abha_qa_hostname
+  https_port                     = 443
+  priority                       = 1
+  weight                         = 1000
+  certificate_name_check_enabled = true
+}
+
+resource "azurerm_cdn_frontdoor_custom_domain" "abha_qa" {
+  count                    = var.abha_qa_hostname != null && var.enable_custom_domain ? 1 : 0
+  name                     = "abha-qa-careforz-com"
+  cdn_frontdoor_profile_id = azurerm_cdn_frontdoor_profile.this.id
+  host_name                = "abha-qa.careforz.com"
+
+  tls {
+    certificate_type        = "CustomerCertificate"
+    cdn_frontdoor_secret_id = azurerm_cdn_frontdoor_secret.wildcard_cert[0].id
+    minimum_tls_version     = "TLS12"
+  }
+
+  depends_on = [azurerm_cdn_frontdoor_secret.wildcard_cert]
+}
+
+resource "azurerm_cdn_frontdoor_route" "abha_qa" {
+  count                         = var.abha_qa_hostname != null ? 1 : 0
+  name                          = "abha-qa-route"
+  cdn_frontdoor_endpoint_id     = azurerm_cdn_frontdoor_endpoint.this.id
+  cdn_frontdoor_origin_group_id = azurerm_cdn_frontdoor_origin_group.abha_qa[0].id
+  cdn_frontdoor_origin_ids      = [azurerm_cdn_frontdoor_origin.abha_qa[0].id]
+
+  cdn_frontdoor_custom_domain_ids = azurerm_cdn_frontdoor_custom_domain.abha_qa[*].id
+
+  supported_protocols    = ["Http", "Https"]
+  https_redirect_enabled = true
+  patterns_to_match      = ["/*"]
+  forwarding_protocol    = "HttpsOnly"
+  link_to_default_domain = false
+}
+
+# =============================================================================
+# Origin Group 7: Patient Portal DEV (static website)
+# =============================================================================
+resource "azurerm_cdn_frontdoor_origin_group" "patient_dev" {
+  count                    = var.patient_dev_hostname != null ? 1 : 0
+  name                     = "patient-dev-origin-group"
+  cdn_frontdoor_profile_id = azurerm_cdn_frontdoor_profile.this.id
+  session_affinity_enabled = false
+
+  load_balancing {
+    sample_size                 = 4
+    successful_samples_required = 3
+  }
+
+  health_probe {
+    path                = "/index.html"
+    protocol            = "Https"
+    interval_in_seconds = 30
+    request_type        = "GET"
+  }
+}
+
+resource "azurerm_cdn_frontdoor_origin" "patient_dev" {
+  count                         = var.patient_dev_hostname != null ? 1 : 0
+  name                          = "patient-dev-origin"
+  cdn_frontdoor_origin_group_id = azurerm_cdn_frontdoor_origin_group.patient_dev[0].id
+  enabled                       = true
+
+  host_name                      = var.patient_dev_hostname
+  origin_host_header             = var.patient_dev_hostname
+  https_port                     = 443
+  priority                       = 1
+  weight                         = 1000
+  certificate_name_check_enabled = true
+}
+
+resource "azurerm_cdn_frontdoor_custom_domain" "patient_dev" {
+  count                    = var.patient_dev_hostname != null && var.enable_custom_domain ? 1 : 0
+  name                     = "patient-dev-careforz-com"
+  cdn_frontdoor_profile_id = azurerm_cdn_frontdoor_profile.this.id
+  host_name                = "patient-dev.careforz.com"
+
+  tls {
+    certificate_type        = "CustomerCertificate"
+    cdn_frontdoor_secret_id = azurerm_cdn_frontdoor_secret.wildcard_cert[0].id
+    minimum_tls_version     = "TLS12"
+  }
+
+  depends_on = [azurerm_cdn_frontdoor_secret.wildcard_cert]
+}
+
+resource "azurerm_cdn_frontdoor_route" "patient_dev" {
+  count                         = var.patient_dev_hostname != null ? 1 : 0
+  name                          = "patient-dev-route"
+  cdn_frontdoor_endpoint_id     = azurerm_cdn_frontdoor_endpoint.this.id
+  cdn_frontdoor_origin_group_id = azurerm_cdn_frontdoor_origin_group.patient_dev[0].id
+  cdn_frontdoor_origin_ids      = [azurerm_cdn_frontdoor_origin.patient_dev[0].id]
+
+  cdn_frontdoor_custom_domain_ids = azurerm_cdn_frontdoor_custom_domain.patient_dev[*].id
+
+  supported_protocols    = ["Http", "Https"]
+  https_redirect_enabled = true
+  patterns_to_match      = ["/*"]
+  forwarding_protocol    = "HttpsOnly"
+  link_to_default_domain = false
+}
+
+# =============================================================================
+# Origin Group 8: Patient Portal QA (static website)
+# =============================================================================
+resource "azurerm_cdn_frontdoor_origin_group" "patient_qa" {
+  count                    = var.patient_qa_hostname != null ? 1 : 0
+  name                     = "patient-qa-origin-group"
+  cdn_frontdoor_profile_id = azurerm_cdn_frontdoor_profile.this.id
+  session_affinity_enabled = false
+
+  load_balancing {
+    sample_size                 = 4
+    successful_samples_required = 3
+  }
+
+  health_probe {
+    path                = "/index.html"
+    protocol            = "Https"
+    interval_in_seconds = 30
+    request_type        = "GET"
+  }
+}
+
+resource "azurerm_cdn_frontdoor_origin" "patient_qa" {
+  count                         = var.patient_qa_hostname != null ? 1 : 0
+  name                          = "patient-qa-origin"
+  cdn_frontdoor_origin_group_id = azurerm_cdn_frontdoor_origin_group.patient_qa[0].id
+  enabled                       = true
+
+  host_name                      = var.patient_qa_hostname
+  origin_host_header             = var.patient_qa_hostname
+  https_port                     = 443
+  priority                       = 1
+  weight                         = 1000
+  certificate_name_check_enabled = true
+}
+
+resource "azurerm_cdn_frontdoor_custom_domain" "patient_qa" {
+  count                    = var.patient_qa_hostname != null && var.enable_custom_domain ? 1 : 0
+  name                     = "patient-qa-careforz-com"
+  cdn_frontdoor_profile_id = azurerm_cdn_frontdoor_profile.this.id
+  host_name                = "patient-qa.careforz.com"
+
+  tls {
+    certificate_type        = "CustomerCertificate"
+    cdn_frontdoor_secret_id = azurerm_cdn_frontdoor_secret.wildcard_cert[0].id
+    minimum_tls_version     = "TLS12"
+  }
+
+  depends_on = [azurerm_cdn_frontdoor_secret.wildcard_cert]
+}
+
+resource "azurerm_cdn_frontdoor_route" "patient_qa" {
+  count                         = var.patient_qa_hostname != null ? 1 : 0
+  name                          = "patient-qa-route"
+  cdn_frontdoor_endpoint_id     = azurerm_cdn_frontdoor_endpoint.this.id
+  cdn_frontdoor_origin_group_id = azurerm_cdn_frontdoor_origin_group.patient_qa[0].id
+  cdn_frontdoor_origin_ids      = [azurerm_cdn_frontdoor_origin.patient_qa[0].id]
+
+  cdn_frontdoor_custom_domain_ids = azurerm_cdn_frontdoor_custom_domain.patient_qa[*].id
+
+  supported_protocols    = ["Http", "Https"]
+  https_redirect_enabled = true
+  patterns_to_match      = ["/*"]
+  forwarding_protocol    = "HttpsOnly"
+  link_to_default_domain = false
 }

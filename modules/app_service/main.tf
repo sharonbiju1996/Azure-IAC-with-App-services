@@ -4,8 +4,20 @@ resource "azurerm_service_plan" "this" {
   resource_group_name = var.resource_group_name
   os_type             = "Linux"
   sku_name            = var.sku_name
+  worker_count        = var.worker_count
 
   tags = local.common_tags
+}
+
+
+resource "azurerm_service_plan" "plan_b" {
+  name                = var.app_service_plan_b_name
+  location            = var.location
+  resource_group_name = var.resource_group_name
+  os_type             = "Linux"
+  sku_name            = var.app_service_plan_b_sku
+  worker_count        = 1
+  tags                = local.common_tags
 }
 
 resource "azurerm_linux_web_app" "this" {
@@ -14,7 +26,7 @@ resource "azurerm_linux_web_app" "this" {
   name                = "${var.app_service_name_prefix}-${each.key}"
   location            = var.location
   resource_group_name = var.resource_group_name
-  service_plan_id     = azurerm_service_plan.this.id
+  service_plan_id     = contains(local.java_services_b, each.key) ? azurerm_service_plan.plan_b.id : azurerm_service_plan.this.id
 
   https_only                = true
   virtual_network_subnet_id = var.vnet_integration_subnet_id
@@ -26,16 +38,20 @@ resource "azurerm_linux_web_app" "this" {
   site_config {
     minimum_tls_version               = "1.2"
     always_on                         = true
-    health_check_path                 = each.value.health_check_path
-    health_check_eviction_time_in_min = 2
-    vnet_route_all_enabled            = true
-    app_command_line                  = try(local.service_overrides[each.key].app_command_line, null)
+    health_check_path                 = try(local.service_overrides[each.key].health_check_path, each.value.health_check_path)
+    health_check_eviction_time_in_min = 10
+    vnet_route_all_enabled                  = true
+    app_command_line                        = try(local.service_overrides[each.key].app_command_line, null)
+    container_registry_use_managed_identity = each.value.runtime == "docker" ? true : false
+    container_registry_managed_identity_client_id = null
 
     application_stack {
       java_version        = each.value.runtime == "java" ? "21" : null
       java_server         = each.value.runtime == "java" ? "JAVA" : null
       java_server_version = each.value.runtime == "java" ? "21" : null
       python_version      = each.value.runtime == "python" ? "3.11" : null
+      node_version        = each.value.runtime == "node" ? "18-lts" : null
+      docker_image_name   = each.value.runtime == "docker" ? each.value.docker_image_name : null
     }
 
     ip_restriction {
@@ -63,7 +79,7 @@ resource "azurerm_linux_web_app" "this" {
     # Terraform's block-pairing heuristic doesn't swap names with the static
     # rules above when only some services have overrides.
     dynamic "ip_restriction" {
-      for_each = try(local.service_overrides[each.key].extra_ip_allows, [])
+      for_each = concat(try(local.service_overrides[each.key].extra_ip_allows, []), var.global_extra_ip_allows)
       content {
         name       = ip_restriction.value.name
         priority   = ip_restriction.value.priority
@@ -90,6 +106,19 @@ resource "azurerm_linux_web_app" "this" {
   app_settings = local.effective_app_settings[each.key]
 
   tags = local.common_tags
+
+  # app_settings are managed by the Azure Pipelines (AzureAppServiceSettings@1)
+  # per service. Terraform creates the initial values; pipelines own ongoing changes.
+  lifecycle {
+    ignore_changes = [
+      app_settings,
+      site_config[0].app_command_line,
+      site_config[0].cors,
+      tags,
+      sticky_settings,
+      logs,
+    ]
+  }
 }
 
 # =============================================================================
@@ -166,14 +195,16 @@ resource "azurerm_linux_web_app_slot" "staging" {
 
   site_config {
     always_on                         = true
-    health_check_path                 = each.value.health_check_path
-    health_check_eviction_time_in_min = 2
+    health_check_path                 = try(local.service_overrides[each.key].health_check_path, each.value.health_check_path)
+    health_check_eviction_time_in_min = 10
     vnet_route_all_enabled            = true
     application_stack {
       java_version        = each.value.runtime == "java" ? "21" : null
       java_server         = each.value.runtime == "java" ? "JAVA" : null
       java_server_version = each.value.runtime == "java" ? "21" : null
       python_version      = each.value.runtime == "python" ? "3.11" : null
+      node_version        = each.value.runtime == "node" ? "18-lts" : null
+      docker_image_name   = each.value.runtime == "docker" ? each.value.docker_image_name : null
     }
   }
 
@@ -184,4 +215,83 @@ resource "azurerm_linux_web_app_slot" "staging" {
   }
 
   tags = local.common_tags
+
+  lifecycle {
+    ignore_changes = [app_settings]
+  }
+}
+
+# =============================================================================
+# Windows App Service Plan + Shell App
+# =============================================================================
+resource "azurerm_service_plan" "windows" {
+  name                = var.windows_app_service_plan_name
+  location            = var.location
+  resource_group_name = var.resource_group_name
+  os_type             = "Windows"
+  sku_name            = var.windows_app_service_plan_sku
+
+  tags = local.common_tags
+}
+
+resource "azurerm_windows_web_app" "shell" {
+  name                = var.shell_app_service_name
+  location            = var.location
+  resource_group_name = var.resource_group_name
+  service_plan_id     = azurerm_service_plan.windows.id
+
+  https_only                = true
+  virtual_network_subnet_id = var.vnet_integration_subnet_id
+
+  identity {
+    type = "SystemAssigned"
+  }
+
+  site_config {
+    minimum_tls_version               = "1.2"
+    always_on                         = true
+    health_check_path                 = "/health"
+    health_check_eviction_time_in_min = 2
+    vnet_route_all_enabled            = true
+
+    application_stack {
+      node_version = "~20"
+    }
+
+    ip_restriction {
+      name       = "allow-apim"
+      priority   = 100
+      action     = "Allow"
+      ip_address = var.apim_subnet_cidr
+    }
+
+    ip_restriction {
+      name       = "allow-vnet-integration"
+      priority   = 200
+      action     = "Allow"
+      ip_address = var.vnet_integration_subnet_cidr
+    }
+
+    cors {
+      allowed_origins     = var.shell_cors_allowed_origins
+      support_credentials = false
+    }
+  }
+
+  app_settings = {
+    APPLICATIONINSIGHTS_CONNECTION_STRING = var.app_insights_connection_string
+    WEBSITE_DNS_SERVER                    = "168.63.129.16"
+    WEBSITE_NODE_DEFAULT_VERSION          = "~20"
+  }
+
+  tags = local.common_tags
+
+  lifecycle {
+    ignore_changes = [
+      app_settings,
+      tags,
+      site_config[0].cors,
+      site_config[0].ip_restriction,
+    ]
+  }
 }

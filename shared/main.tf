@@ -103,9 +103,16 @@ module "platform_frontdoor" {
 
   enable_custom_domain    = var.frontdoor_enable_custom_domain
   custom_domain_host_name = var.custom_domain_host_name
+  custom_domains          = var.frontdoor_custom_domains
+  shell_hostname          = var.frontdoor_shell_hostname
   keyvault_certificate_id = "${var.frontdoor_keyvault_uri}certificates/${var.keyvault_certificate_name}"
 
-  waf_mode = var.waf_mode
+  waf_mode         = var.waf_mode
+  abha_ui_hostname = var.frontdoor_abha_ui_hostname
+  qa_shell_hostname    = var.frontdoor_qa_shell_hostname
+  abha_qa_hostname     = var.frontdoor_abha_qa_hostname
+  patient_dev_hostname = var.frontdoor_patient_dev_hostname
+  patient_qa_hostname  = var.frontdoor_patient_qa_hostname
 
   tags = merge(var.tags, {
     project     = "azure-platform"
@@ -130,3 +137,55 @@ module "platform_defender" {
     environment = var.environment
   })
 }
+
+
+
+module "platform_dns" {
+  source = "../modules/azure_dns"
+
+  zone_name           = "careforz.com"
+  resource_group_name = module.shared_resource_groups.resource_group_names["sentinel"]
+  frontdoor_hostname  = module.platform_frontdoor[0].frontdoor_endpoint_hostname
+
+  entra_verification_txt = var.entra_verification_txt
+
+  cname_records = {
+    "dev" = {
+      ttl    = 3600
+      record = module.platform_frontdoor[0].frontdoor_endpoint_hostname
+    }
+    "qa" = {
+      ttl    = 3600
+      record = module.platform_frontdoor[0].frontdoor_endpoint_hostname
+    }
+    "www" = {
+      ttl    = 3600
+      record = module.platform_frontdoor[0].frontdoor_endpoint_hostname
+    }
+    "abha" = {
+      ttl    = 3600
+      record = module.platform_frontdoor[0].frontdoor_endpoint_hostname
+    }
+
+    "patient-dev" = {                                                    
+    ttl    = 3600
+    record = module.platform_frontdoor[0].frontdoor_endpoint_hostname
+  }
+
+   "patient-qa" = {
+    ttl    = 3600
+    record = module.platform_frontdoor[0].frontdoor_endpoint_hostname
+  }
+  "abha-qa" = {
+    ttl    = 3600
+    record = module.platform_frontdoor[0].frontdoor_endpoint_hostname
+  }
+
+  }
+
+  tags = merge(var.tags, {
+    project     = "azure-platform"
+    environment = var.environment
+  })
+}
+

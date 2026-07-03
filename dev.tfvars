@@ -81,7 +81,7 @@ redis_family   = "C"
 redis_capacity = 0
 
 # App Service — B1 plan, no deployment slots in dev
-app_service_plan_sku = "B1"
+app_service_plan_sku = "P2v3"
 enable_autoscale     = false # B1 doesn't support autoscale; would require S1+
 
 # Windows plan — separate from the Linux plan above, hosts the Node shell app.
@@ -93,7 +93,7 @@ windows_app_service_plan_sku = "B2"
 #   terraform -chdir=shared output law_id
 # ---------------------------------------------------------------------------
 log_analytics_workspace_id     = "/subscriptions/485bee82-6878-4988-8e70-eedc182e219e/resourceGroups/rg-shared-sentinel/providers/Microsoft.OperationalInsights/workspaces/log-emr-shared-001"
-app_insights_connection_string = "InstrumentationKey=d6875292-ce51-47ef-a23f-f9f09dff97b0;IngestionEndpoint=https://centralindia-0.in.applicationinsights.azure.com/;LiveEndpoint=https://centralindia.livediagnostics.monitor.azure.com/;ApplicationId=0286f69e-d221-46a3-8012-f0b7ca1b978f"
+app_insights_connection_string = "InstrumentationKey=9e372639-8b39-463f-8815-9699e8690028;IngestionEndpoint=https://centralindia-0.in.applicationinsights.azure.com/;LiveEndpoint=https://centralindia.livediagnostics.monitor.azure.com/;ApplicationId=8d571bf2-ef97-404c-92ce-82d15d5e982f"
 
 # ---------------------------------------------------------------------------
 # Tags
@@ -342,3 +342,11 @@ network_security_groups = {
 }
 
 route_tables = {}
+
+global_extra_ip_allows = [
+  { name = "allow-apim-public", priority = 90, ip_address = "4.187.234.53/32" },
+]
+patient_portal_storage_account_name = "cfpatientportaldev001"
+app_service_plan_b_name             = "asp-emr-dev-002"
+app_service_plan_b_sku              = "P1v3"
+app_insights_instrumentation_key = "9e372639-8b39-463f-8815-9699e8690028"

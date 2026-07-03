@@ -16,26 +16,27 @@ enable_deployment_slots  = false
 # ---------------------------------------------------------------------------
 # Globally unique resource names
 # ---------------------------------------------------------------------------
-keyvault_name                 = "kv-techfronz-qa-001"
+keyvault_name                 = "kv-carefronz-qa-001"
 frontend_storage_account_name = "microfrontendbuildsqa"
 data_storage_account_name     = "qadatauploaded"
-servicebus_namespace_name     = "sb-techfronz-qa-001"
+servicebus_namespace_name     = "sb-carefronz-qa-001"
 postgresql_server_name        = "psql-emr-qa-001"
 redis_name                    = "redis-emr-qa-001"
 app_service_plan_name         = "asp-emr-qa-001"
-app_service_name_prefix       = "app-techfronz-emr-qa"
+app_service_name_prefix       = "app-carefronz-emr-qa"
 windows_app_service_plan_name = "asp-emr-qa-windows"
-shell_app_service_name        = "app-techfronz-emr-qa-shell"
+shell_app_service_name        = "app-carefronz-emr-qa-shell"
 
 # ---------------------------------------------------------------------------
 # Identity
 # ---------------------------------------------------------------------------
-devops_principal_object_id = "7657ae9c-5da7-4ead-bb1d-e7ab6d1e7342"
+devops_principal_object_id = "131c6d5f-404d-45b8-ad87-ee8f1c0485a1"
 
 # ---------------------------------------------------------------------------
 # Key Vault network access — qa mirrors dev (no PE), VNet integration only.
 # ---------------------------------------------------------------------------
 public_network_access_enabled = true
+allowed_ip_ranges             = ["117.205.221.251/32"]
 
 # ---------------------------------------------------------------------------
 # Login app — SSO operator IPs (mirrored from dev to preserve the prior
@@ -51,6 +52,8 @@ login_extra_ip_allows = [
 # SKUs here if you need prod-parity testing in qa.
 # ---------------------------------------------------------------------------
 storage_account_replication_type = "LRS"
+frontend_storage_public_network_access_enabled   = true
+frontend_storage_allow_nested_items_to_be_public = true
 data_account_replication_type    = "LRS"
 data_soft_delete_retention_days  = 7
 data_versioning_enabled          = false
@@ -73,7 +76,7 @@ redis_family   = "C"
 redis_capacity = 0
 
 # App Service — B1 plan, no deployment slots in qa
-app_service_plan_sku = "B1"
+app_service_plan_sku = "P2v3"
 enable_autoscale     = false # B1 doesn't support autoscale; would require S1+
 
 # Windows plan — separate from the Linux plan above, hosts the Node shell app.
@@ -84,8 +87,8 @@ windows_app_service_plan_sku = "B2"
 #   terraform -chdir=shared output -raw app_insights_connection_string
 #   terraform -chdir=shared output law_id
 # ---------------------------------------------------------------------------
-log_analytics_workspace_id     = "/subscriptions/a1b9ce25-1fc9-4dba-b92d-97b7c992fc1d/resourceGroups/rg-shared-sentinel/providers/Microsoft.OperationalInsights/workspaces/log-emr-shared-001"
-app_insights_connection_string = "InstrumentationKey=d6875292-ce51-47ef-a23f-f9f09dff97b0;IngestionEndpoint=https://centralindia-0.in.applicationinsights.azure.com/;LiveEndpoint=https://centralindia.livediagnostics.monitor.azure.com/;ApplicationId=0286f69e-d221-46a3-8012-f0b7ca1b978f"
+log_analytics_workspace_id     = "/subscriptions/485bee82-6878-4988-8e70-eedc182e219e/resourceGroups/rg-shared-sentinel/providers/Microsoft.OperationalInsights/workspaces/log-emr-shared-001"
+app_insights_connection_string = "InstrumentationKey=9e372639-8b39-463f-8815-9699e8690028;IngestionEndpoint=https://centralindia-0.in.applicationinsights.azure.com/;LiveEndpoint=https://centralindia.livediagnostics.monitor.azure.com/;ApplicationId=8d571bf2-ef97-404c-92ce-82d15d5e982f"
 
 # ---------------------------------------------------------------------------
 # Tags
@@ -328,3 +331,15 @@ network_security_groups = {
 }
 
 route_tables = {}
+
+# ---------------------------------------------------------------------------
+# Added to match dev.tfvars parity
+# ---------------------------------------------------------------------------
+global_extra_ip_allows = [
+  { name = "allow-apim-public", priority = 90, ip_address = "4.187.234.53/32" },
+]
+patient_portal_storage_account_name = "cfpatientportalqa001"
+app_service_plan_b_name             = "asp-emr-qa-002"
+app_service_plan_b_sku              = "P1v3"
+app_insights_instrumentation_key    = "9e372639-8b39-463f-8815-9699e8690028"
+create_acr = false

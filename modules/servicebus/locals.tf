@@ -3,76 +3,91 @@ locals {
     managed_by = "terraform"
     module     = "servicebus"
   })
-
-  # Topic -> list of subscription names. Mirrors the microservice pub/sub
-  # topology; same across environments.
   topics_subscriptions = {
-    login = [
-      "notification-service",
-      "audit-service",
+    abha_m2 = [
+      "health_repo_service",
+      "notification_service",
+      "op_consultation",
+      "op_registration",
+      "queue_management",
     ]
-
-    user_management = [
-      "login",
-      "op-registration",
-      "op-consultation",
-      "notification-service",
-      "audit-service",
+    abha_m3 = []
+    audit_service = [
+      "facility_management",
     ]
-
-    hospital_management = [
-      "op-registration",
-      "op-consultation",
-      "billing-management",
-      "notification-service",
-      "abdm-m2",
-      "audit-service",
-    ]
-
-    op_registration = [
-      "op-consultation",
-      "billing-management",
-      "file-management",
-      "health-repo-service",
-      "abdm-m2",
-      "notification-service",
-      "audit-service",
-    ]
-
-    op_consultation = [
-      "health-repo-service",
-      "abdm-m2",
-      "audit-service",
-    ]
-
     billing_management = [
-      "notification-service",
       "audit-service",
+      "notification_service",
+      "op_registration",
     ]
-
+    billing_management_inbound = [
+      "billing_management",
+    ]
+    facility_management = [
+      "audit_service",
+      "billing_management",
+      "notification_service",
+      "op_consultation",
+      "op_registration",
+      "queue_management",
+      "user_management",
+      "patient_service",
+    ]
     file_management = [
       "audit-service",
     ]
-
     health_repo_service = [
-      "abdm-m2",
-      "audit-service",
+      "abha_m2",
+      "audit_service",
     ]
-
-    abha_m2 = [
-      "op-registration",
-      "health-repo-service",
-      "notification-service",
+    hospital_management = [
       "audit-service",
+      "billing_management",
+      "notification_service",
+      "op_consultation",
+      "op_registration",
+      "queue_management",
+      "user_management",
     ]
-
-    abha_m3 = [
+    login = [
+      "notification_service",
+    ]
+    op_consultation = [
+      "abha_m2",
       "audit-service",
+      "health_repo_service",
+      "op_registration",
+    ]
+    op_registration = [
+      "abha_m2",
+      "audit-service",
+      "billing_management",
+      "facility_management",
+      "file_management",
+      "hospital_management",
+      "notification_service",
+      "op_consultation",
+      "op_registration",
+      "queue_management",
+      "user_management",
+      "patient_service",
+    ]
+    patient_service = [
+      "file_management",
+      "notification_service",
+    ]
+    queue_management = [
+      "abha_m2",
+      "facility_management",
+      "op_registration",
+    ]
+    user_management = [
+      "audit-service",
+      "login",
+      "op_consultation",
+      "op_registration",
     ]
   }
-
-  # Flatten topic x subscription into a single map keyed by "<topic>.<sub>"
-  # so azurerm_servicebus_subscription can for_each over it.
   subscriptions_flat = merge([
     for topic_name, subs in local.topics_subscriptions : {
       for sub in subs :

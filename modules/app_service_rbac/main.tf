@@ -44,3 +44,12 @@ resource "azurerm_role_assignment" "sb_receiver" {
   role_definition_name = "Azure Service Bus Data Receiver"
   principal_id         = var.app_service_principal_ids[each.value.service_key]
 }
+
+# -----------------------------------------------------------------------------
+# ACR: python-ai gets AcrPull so it can pull docker images via managed identity
+# -----------------------------------------------------------------------------
+resource "azurerm_role_assignment" "acr_pull" {
+  scope                = var.acr_id
+  role_definition_name = "AcrPull"
+  principal_id         = var.app_service_principal_ids["python-ai"]
+}

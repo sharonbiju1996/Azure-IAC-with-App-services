@@ -118,3 +118,9 @@ variable "tags" {
   type    = map(string)
   default = {}
 }
+
+variable "patient_portal_storage_account_name" {
+  description = "Name of the patient upload portal storage account"
+  type        = string
+  default     = "cfpatientportaldev001"
+}

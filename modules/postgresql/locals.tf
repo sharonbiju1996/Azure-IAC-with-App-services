@@ -19,5 +19,7 @@ locals {
     "abha_m2",
     "abha_m3",
     "terminology_service",
+    "patient_service",
+    "investigation",
   ])
 }

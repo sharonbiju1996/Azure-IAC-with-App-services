@@ -29,3 +29,11 @@ output "deployment_slot_ids" {
     for k, v in azurerm_linux_web_app_slot.staging : k => v.id
   }
 }
+
+output "shell_hostname" {
+  value = azurerm_windows_web_app.shell.default_hostname
+}
+
+output "shell_principal_id" {
+  value = azurerm_windows_web_app.shell.identity[0].principal_id
+}
