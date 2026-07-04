@@ -125,3 +125,9 @@ variable "patient_qa_hostname" {
   type        = string
   default     = null
 }
+
+variable "qa_storage_blob_hostname" {
+  description = "QA Storage Account blob hostname (microfrontendbuildsqa.blob.core.windows.net)"
+  type        = string
+  default     = null
+}

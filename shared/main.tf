@@ -113,6 +113,7 @@ module "platform_frontdoor" {
   abha_qa_hostname     = var.frontdoor_abha_qa_hostname
   patient_dev_hostname = var.frontdoor_patient_dev_hostname
   patient_qa_hostname  = var.frontdoor_patient_qa_hostname
+  qa_storage_blob_hostname = var.frontdoor_qa_storage_blob_hostname
 
   tags = merge(var.tags, {
     project     = "azure-platform"

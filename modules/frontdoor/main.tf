@@ -668,3 +668,112 @@ resource "azurerm_cdn_frontdoor_route" "patient_qa" {
   forwarding_protocol    = "HttpsOnly"
   link_to_default_domain = false
 }
+
+
+# =============================================================================
+# Origin Group 9: QA Static Storage (microfrontendbuildsqa)
+# =============================================================================
+resource "azurerm_cdn_frontdoor_origin_group" "static_qa" {
+  count                    = var.qa_storage_blob_hostname != null ? 1 : 0
+  name                     = "static-qa-origin-group"
+  cdn_frontdoor_profile_id = azurerm_cdn_frontdoor_profile.this.id
+  session_affinity_enabled = false
+
+  load_balancing {
+    sample_size                 = 4
+    successful_samples_required = 3
+  }
+
+  health_probe {
+    path                = "/navigation-qa/"
+    protocol            = "Https"
+    interval_in_seconds = 30
+    request_type        = "HEAD"
+  }
+}
+
+resource "azurerm_cdn_frontdoor_origin" "static_qa" {
+  count                         = var.qa_storage_blob_hostname != null ? 1 : 0
+  name                          = "static-qa-origin"
+  cdn_frontdoor_origin_group_id = azurerm_cdn_frontdoor_origin_group.static_qa[0].id
+  enabled                       = true
+
+  host_name                      = var.qa_storage_blob_hostname
+  origin_host_header             = var.qa_storage_blob_hostname
+  https_port                     = 443
+  priority                       = 1
+  weight                         = 1000
+  certificate_name_check_enabled = true
+}
+
+# =============================================================================
+# Rule set: 7-day cache for QA static route
+# =============================================================================
+resource "azurerm_cdn_frontdoor_rule_set" "static_qa_cache" {
+  count                    = var.qa_storage_blob_hostname != null ? 1 : 0
+  name                     = "staticqacache"
+  cdn_frontdoor_profile_id = azurerm_cdn_frontdoor_profile.this.id
+}
+
+resource "azurerm_cdn_frontdoor_rule" "cache_7d_qa" {
+  count                     = var.qa_storage_blob_hostname != null ? 1 : 0
+  name                      = "cache7daysqa"
+  cdn_frontdoor_rule_set_id = azurerm_cdn_frontdoor_rule_set.static_qa_cache[0].id
+  order                     = 1
+
+  actions {
+    route_configuration_override_action {
+      cdn_frontdoor_origin_group_id = azurerm_cdn_frontdoor_origin_group.static_qa[0].id
+      forwarding_protocol           = "MatchRequest"
+      cache_behavior                = "OverrideAlways"
+      cache_duration                = "7.00:00:00"
+      query_string_caching_behavior = "IgnoreQueryString"
+      compression_enabled           = true
+    }
+  }
+
+  depends_on = [
+    azurerm_cdn_frontdoor_origin_group.static_qa,
+    azurerm_cdn_frontdoor_origin.static_qa
+  ]
+}
+
+# =============================================================================
+# Route: QA static assets → QA storage
+# =============================================================================
+resource "azurerm_cdn_frontdoor_route" "static_qa" {
+  count                         = var.qa_storage_blob_hostname != null ? 1 : 0
+  name                          = "static-qa-route"
+  cdn_frontdoor_endpoint_id     = azurerm_cdn_frontdoor_endpoint.this.id
+  cdn_frontdoor_origin_group_id = azurerm_cdn_frontdoor_origin_group.static_qa[0].id
+  cdn_frontdoor_origin_ids      = [azurerm_cdn_frontdoor_origin.static_qa[0].id]
+
+  supported_protocols    = ["Http", "Https"]
+  https_redirect_enabled = true
+  forwarding_protocol    = "HttpsOnly"
+  link_to_default_domain = true
+
+  patterns_to_match = [
+    "/navigation-qa/*",
+    "/login-qa/*",
+    "/welcome-qa/*",
+    "/user-management-qa/*",
+    "/op-registration-qa/*",
+    "/op-consultation-qa/*",
+    "/hospital-management-qa/*",
+    "/billing-management-qa/*",
+    "/audit-service-qa/*",
+    "/lab-management-qa/*"
+  ]
+
+  cdn_frontdoor_rule_set_ids = [
+    azurerm_cdn_frontdoor_rule_set.static_qa_cache[0].id
+  ]
+
+  depends_on = [
+    azurerm_cdn_frontdoor_origin_group.static_qa,
+    azurerm_cdn_frontdoor_origin.static_qa,
+    azurerm_cdn_frontdoor_rule_set.static_qa_cache,
+    azurerm_cdn_frontdoor_rule.cache_7d_qa
+  ]
+}

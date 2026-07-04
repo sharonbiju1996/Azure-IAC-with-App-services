@@ -59,6 +59,8 @@ variable "apis" {
     path             = string
     backend_hostname = string
     jwt_required     = optional(bool, true)
+    jwt_client_id    = optional(string, null)
+    jwt_tenant_id    = optional(string, null)
     protocols        = optional(list(string), ["https"])
   }))
   default = {}

@@ -121,71 +121,99 @@ apim_apis = {
     display_name     = "[QA] Hospital Management"
     path             = "api/qa/hospital"
     backend_hostname = "app-carefronz-emr-qa-hospital-management.azurewebsites.net"
+    jwt_client_id    = "780937be-b18f-4aa8-bbf8-c964d208a29f"
+    jwt_tenant_id    = "b5689f23-9df2-4e5c-9296-fe3684cccbd2"
   }
   "qa-billing-api" = {
     display_name     = "[QA] Billing Management"
     path             = "api/qa/billing"
     backend_hostname = "app-carefronz-emr-qa-billing-management.azurewebsites.net"
+    jwt_client_id    = "780937be-b18f-4aa8-bbf8-c964d208a29f"
+    jwt_tenant_id    = "b5689f23-9df2-4e5c-9296-fe3684cccbd2"
   }
   "qa-user-management-api" = {
     display_name     = "[QA] User Management"
     path             = "api/qa/user"
     backend_hostname = "app-carefronz-emr-qa-user-management.azurewebsites.net"
+    jwt_client_id    = "780937be-b18f-4aa8-bbf8-c964d208a29f"
+    jwt_tenant_id    = "b5689f23-9df2-4e5c-9296-fe3684cccbd2"
   }
   "qa-op-registration-api" = {
     display_name     = "[QA] OP Registration"
     path             = "api/qa/registration"
     backend_hostname = "app-carefronz-emr-qa-op-registration.azurewebsites.net"
+    jwt_client_id    = "780937be-b18f-4aa8-bbf8-c964d208a29f"
+    jwt_tenant_id    = "b5689f23-9df2-4e5c-9296-fe3684cccbd2"
   }
   "qa-op-consultation-api" = {
     display_name     = "[QA] OP Consultation"
     path             = "api/qa/consultation"
     backend_hostname = "app-carefronz-emr-qa-op-consultation.azurewebsites.net"
+    jwt_client_id    = "780937be-b18f-4aa8-bbf8-c964d208a29f"
+    jwt_tenant_id    = "b5689f23-9df2-4e5c-9296-fe3684cccbd2"
   }
   "qa-audit-api" = {
     display_name     = "[QA] Audit Service"
     path             = "api/qa/audit"
     backend_hostname = "app-carefronz-emr-qa-audit-service.azurewebsites.net"
+    jwt_client_id    = "780937be-b18f-4aa8-bbf8-c964d208a29f"
+    jwt_tenant_id    = "b5689f23-9df2-4e5c-9296-fe3684cccbd2"
   }
   "qa-notification-api" = {
     display_name     = "[QA] Notification Service"
     path             = "api/qa/notification"
     backend_hostname = "app-carefronz-emr-qa-notification-service.azurewebsites.net"
+    jwt_client_id    = "780937be-b18f-4aa8-bbf8-c964d208a29f"
+    jwt_tenant_id    = "b5689f23-9df2-4e5c-9296-fe3684cccbd2"
   }
   "qa-queue-api" = {
     display_name     = "[QA] Queue Management"
     path             = "api/qa/queue"
     backend_hostname = "app-carefronz-emr-qa-queue-management.azurewebsites.net"
+    jwt_client_id    = "780937be-b18f-4aa8-bbf8-c964d208a29f"
+    jwt_tenant_id    = "b5689f23-9df2-4e5c-9296-fe3684cccbd2"
   }
   "qa-file-api" = {
     display_name     = "[QA] File Management"
     path             = "api/qa/file"
     backend_hostname = "app-carefronz-emr-qa-file-management.azurewebsites.net"
+    jwt_client_id    = "780937be-b18f-4aa8-bbf8-c964d208a29f"
+    jwt_tenant_id    = "b5689f23-9df2-4e5c-9296-fe3684cccbd2"
   }
   "qa-abdm-m1-api" = {
     display_name     = "[QA] ABDM M1"
     path             = "api/qa/abdm/m1"
     backend_hostname = "app-carefronz-emr-qa-abdm-m1.azurewebsites.net"
+    jwt_client_id    = "780937be-b18f-4aa8-bbf8-c964d208a29f"
+    jwt_tenant_id    = "b5689f23-9df2-4e5c-9296-fe3684cccbd2"
   }
   "qa-abdm-m2-api" = {
     display_name     = "[QA] ABDM M2"
     path             = "api/qa/abdm/m2"
     backend_hostname = "app-carefronz-emr-qa-abdm-m2.azurewebsites.net"
+    jwt_client_id    = "780937be-b18f-4aa8-bbf8-c964d208a29f"
+    jwt_tenant_id    = "b5689f23-9df2-4e5c-9296-fe3684cccbd2"
   }
   "qa-abdm-m3-api" = {
     display_name     = "[QA] ABDM M3"
     path             = "api/qa/abdm/m3"
     backend_hostname = "app-carefronz-emr-qa-abdm-m3.azurewebsites.net"
+    jwt_client_id    = "780937be-b18f-4aa8-bbf8-c964d208a29f"
+    jwt_tenant_id    = "b5689f23-9df2-4e5c-9296-fe3684cccbd2"
   }
   "qa-patient-api" = {
     display_name     = "[QA] Patient Service"
     path             = "api/qa/patient"
     backend_hostname = "app-carefronz-emr-qa-patient-service.azurewebsites.net"
+    jwt_client_id    = "780937be-b18f-4aa8-bbf8-c964d208a29f"
+    jwt_tenant_id    = "b5689f23-9df2-4e5c-9296-fe3684cccbd2"
   }
   "qa-python-ai-api" = {
     display_name     = "[QA] Python AI"
     path             = "api/qa/ai"
     backend_hostname = "app-carefronz-emr-qa-python-ai.azurewebsites.net"
+    jwt_client_id    = "780937be-b18f-4aa8-bbf8-c964d208a29f"
+    jwt_tenant_id    = "b5689f23-9df2-4e5c-9296-fe3684cccbd2"
   }
   "qa-terminology-api" = {
     display_name     = "[QA] Terminology Proxy"
@@ -197,6 +225,8 @@ apim_apis = {
     display_name     = "[QA] Health Repo Service"
     path             = "api/qa/health-repo"
     backend_hostname = "app-carefronz-emr-qa-health-repo-service.azurewebsites.net"
+    jwt_client_id    = "780937be-b18f-4aa8-bbf8-c964d208a29f"
+    jwt_tenant_id    = "b5689f23-9df2-4e5c-9296-fe3684cccbd2"
   }
 }
 
@@ -235,3 +265,4 @@ frontdoor_abha_qa_hostname     = "app-carefronz-emr-qa-abdm-m1-ui.azurewebsites.
 frontdoor_patient_dev_hostname = "cfpatientportaldev001.z29.web.core.windows.net"
 frontdoor_patient_qa_hostname  = "cfpatientportalqa001.z29.web.core.windows.net"  
 entra_verification_txt = "MS=ms23952872"
+frontdoor_qa_storage_blob_hostname = "microfrontendbuildsqa.blob.core.windows.net"

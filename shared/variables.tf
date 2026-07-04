@@ -123,6 +123,8 @@ variable "apim_apis" {
     path             = string
     backend_hostname = string
     jwt_required     = optional(bool, true)
+    jwt_client_id    = optional(string, null)
+    jwt_tenant_id    = optional(string, null)
     protocols        = optional(list(string), ["https"])
   }))
   default = {}
@@ -199,6 +201,11 @@ variable "frontdoor_patient_dev_hostname" {
 }
 
 variable "frontdoor_patient_qa_hostname" {
+  type    = string
+  default = null
+}
+
+variable "frontdoor_qa_storage_blob_hostname" {
   type    = string
   default = null
 }

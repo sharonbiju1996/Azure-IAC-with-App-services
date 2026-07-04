@@ -120,7 +120,7 @@ resource "azurerm_api_management_api_policy" "this" {
     cors_allowed_methods = var.cors_allowed_methods
     cors_allowed_headers = var.cors_allowed_headers
     jwt_required         = each.value.jwt_required
-    jwt_tenant_id        = var.jwt_tenant_id
-    jwt_client_id        = var.jwt_client_id
+    jwt_tenant_id        = each.value.jwt_tenant_id != null ? each.value.jwt_tenant_id : var.jwt_tenant_id
+    jwt_client_id        = each.value.jwt_client_id != null ? each.value.jwt_client_id : var.jwt_client_id
   })
 }
